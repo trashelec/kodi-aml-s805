@@ -257,6 +257,17 @@
    if (video_blackout_policy.Exists())
    {
      blackout_policy = video_blackout_policy.Get<int>().value();
+@@ -2421,8 +2413,8 @@
+ 
+   if (!m_buffer_level_ready)
+   {
+-    m_buffer_level_ready = (streambuffer ? (new_buffer_level > 90.0f) : (new_buffer_level > 5.0f));
+-    m_minimum_buffer_level = (streambuffer ? 10.0f : 5.0f);
++    m_buffer_level_ready = (streambuffer ? (new_buffer_level > 90.0f) : true);
++    m_minimum_buffer_level = (streambuffer ? 10.0f : -1.0f);
+   }
+ 
+   if (!m_opened || !pData || free_len == 0 || new_buffer_level >= 100.0f)
 @@ -2635,8 +2627,8 @@
    {
      m_last_pts = m_cur_pts;

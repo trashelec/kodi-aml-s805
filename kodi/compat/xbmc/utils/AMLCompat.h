@@ -10,6 +10,9 @@
 
 #include <cstdint>
 #include <fstream>
+#include <iterator>
+#include <optional>
+#include <type_traits>
 #include <string>
 
 #include <sys/ioctl.h>
@@ -39,6 +42,24 @@ public:
   CSysfsPathW(const std::string& path, const T& value) : CSysfsPath(path), m_wpath(path)
   {
     Set(value);
+  }
+  /* o Get<std::string> do Kodi 21 le so a 1a palavra; o do CoreELEC le o
+   * arquivo todo (GetVfmMap depende disso) */
+  template<typename T>
+  std::optional<T> Get()
+  {
+    if constexpr (std::is_same_v<T, std::string>)
+    {
+      std::ifstream file(m_wpath);
+      if (!file.is_open())
+        return std::nullopt;
+      std::string s((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+      while (!s.empty() && (s.back() == '\n' || s.back() == ' '))
+        s.pop_back();
+      return s;
+    }
+    else
+      return CSysfsPath::Get<T>();
   }
   template<typename T>
   bool Set(const T& value)

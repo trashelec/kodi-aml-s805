@@ -73,6 +73,12 @@ def amlcodec(s):
 """, """    // S805 (3.10): PTS de 32 bits em 90 kHz no tv_usec
     m_cur_pts = static_cast<uint64_t>(static_cast<uint32_t>(vbuf.timestamp.tv_usec)) * DVD_TIME_BASE / PTS_FREQ;
 """)
+    # 3.10 (SINGLE): o nivel do buffer de stream nao serve de gatilho (buffer grande,
+    # 5% nunca chega em 720p); como no Kodi 18: DQBUF sempre
+    s = troca(s, "    m_buffer_level_ready = (streambuffer ? (new_buffer_level > 90.0f) : (new_buffer_level > 5.0f));\n"
+                 "    m_minimum_buffer_level = (streambuffer ? 10.0f : 5.0f);\n",
+                 "    m_buffer_level_ready = (streambuffer ? (new_buffer_level > 90.0f) : true);\n"
+                 "    m_minimum_buffer_level = (streambuffer ? 10.0f : -1.0f);\n")
     s = troca(s, "  m_hints.pClock = hints.pClock;\n", "")
     s = troca(s, "CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_videoDecoderTimeout",
               "aml_compat::VIDEO_DECODER_TIMEOUT")
