@@ -105,6 +105,13 @@ def dvdamlogic(s):
     return inclui(configuracoes(s), '#include "DVDVideoCodecAmlogic.h"\n')
 
 
+def renderer_h(s):
+    # o fork do CoreELEC subiu NUM_BUFFERS para 8 (BaseRenderer.h); no Kodi 21 sao 6
+    # e o OverlayRenderer tem array fixo: indice 6/7 estoura (SIGSEGV no WaitForBuffer)
+    return troca(s, "static const int m_numRenderBuffers = 8;",
+                 "static const int m_numRenderBuffers = NUM_BUFFERS; // S805: Kodi 21 = 6 (CoreELEC = 8)")
+
+
 def amlcodec_h(s):
     return troca(s, "#include <deque>\n", '#include "utils/AMLCompat.h"\n\n#include <deque>\n')
 
@@ -123,6 +130,7 @@ ARQS = [
     (REN + "RendererAML.cpp", renderer),
     ("xbmc/utils/AMLUtils.cpp", amlutils),
     (VID + "AMLCodec.h", amlcodec_h),
+    (REN + "RendererAML.h", renderer_h),
 ]
 
 os.makedirs(SAIDA, exist_ok=True)

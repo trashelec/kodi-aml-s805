@@ -1,0 +1,11 @@
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererAML.h
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererAML.h
+@@ -43,7 +43,7 @@
+ private:
+   void Reset();
+ 
+-  static const int m_numRenderBuffers = 8;
++  static const int m_numRenderBuffers = NUM_BUFFERS; // S805: Kodi 21 = 6 (CoreELEC = 8)
+ 
+   struct BUFFER
+   {
