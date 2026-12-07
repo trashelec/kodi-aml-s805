@@ -6,7 +6,7 @@
  
 +if("gbm" IN_LIST CORE_PLATFORM_NAME_LC)
 +  list(APPEND SOURCES AMLUtils.cpp ScreenshotAML.cpp)
-+  list(APPEND HEADERS AMLUtils.h ScreenshotAML.h AMLCompatSettings.h)
++  list(APPEND HEADERS AMLUtils.h ScreenshotAML.h AMLCompat.h)
 +endif()
 +
  core_add_library(utils)
