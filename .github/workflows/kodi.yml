@@ -1,0 +1,35 @@
+name: kodi (armhf nativo, trixie)
+
+on:
+  push:
+    paths: [".github/workflows/kodi.yml", "kodi/**"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - name: libamcodec (ultimo build ok)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh run list -R ${{ github.repository }} --workflow libamcodec.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          gh run download $id -R ${{ github.repository }} -n libamcodec-armhf -D libamcodec-armhf
+          find libamcodec-armhf -name "*.so*"
+      - uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-kodi-armhf-${{ github.run_id }}
+          restore-keys: ccache-kodi-armhf-
+      - name: Build no container armhf
+        run: |
+          docker run --rm --platform linux/arm/v7 -v $PWD:/w debian:trixie sh /w/kodi/build.sh
+          sudo chown -R $(id -u) .ccache out || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kodi-armhf
+          path: out/*.deb
+          if-no-files-found: ignore
