@@ -1,0 +1,18 @@
+name: teste armhf nativo no runner arm
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/teste-armhf.yml"]
+
+jobs:
+  armhf:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Runner
+        run: |
+          uname -a; nproc; free -h; df -h / | tail -1
+          grep -m1 -iE "CPU part|model name" /proc/cpuinfo || true
+      - name: Container armhf (sem qemu)
+        run: |
+          docker run --rm --platform linux/arm/v7 debian:trixie sh -c 'uname -m; dpkg --print-architecture; getconf LONG_BIT'
