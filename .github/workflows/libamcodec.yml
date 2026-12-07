@@ -30,12 +30,19 @@ jobs:
           # como o package.mk do LibreELEC: sem a libamadec
           sed -e "s|-lamadec||g" -i src/amcodec/Makefile
           for p in libamcodec/patches/*.patch; do [ -f "$p" ] && patch -d src -p1 < "$p"; done; true
+          # compat (arquivos novos, original intocado): API 2017 usada pelo AMLCodec do Kodi 21
+          cp libamcodec/compat/codec_compat.c src/amcodec/codec/
+          cp libamcodec/compat/codec_compat.h src/amcodec/include/
+          sed -i 's/codec_msg.o/codec_msg.o codec_compat.o/' src/amcodec/codec/Makefile
+          printf '\n#include "codec_compat.h"\n' >> src/amcodec/include/codec.h
       - name: Build
         run: |
           mkdir -p out/usr/lib out/usr/include/amcodec
           make -C src/amcodec CC="arm-linux-gnueabihf-gcc -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types -Wno-error=int-conversion" AR=arm-linux-gnueabihf-ar \
             LD=arm-linux-gnueabihf-ld STRIP=arm-linux-gnueabihf-strip \
             HEADERS_DIR=$PWD/out/usr/include/amcodec PREFIX=$PWD/out/usr install
+          cp src/amcodec/include/codec_compat.h out/usr/include/amcodec/
+          arm-linux-gnueabihf-nm -D --defined-only out/usr/lib/libamcodec.so* | grep -E "codec_checkin_pts_us64|codec_get_vdec_info"
           find out -type f | sort
           file out/usr/lib/*.so* || true
           arm-linux-gnueabihf-nm -D --undefined-only out/usr/lib/libamcodec.so* | grep -v GLIBC || true
