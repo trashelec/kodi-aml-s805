@@ -35,7 +35,7 @@ def cmake_render(s):
 def cmake_utils(s):
     return troca(s, "core_add_library(utils)",
                  GBM + "  list(APPEND SOURCES AMLUtils.cpp ScreenshotAML.cpp)\n"
-                 "  list(APPEND HEADERS AMLUtils.h ScreenshotAML.h AMLCompatSettings.h)\nendif()\n\n"
+                 "  list(APPEND HEADERS AMLUtils.h ScreenshotAML.h AMLCompat.h)\nendif()\n\n"
                  "core_add_library(utils)")
 
 

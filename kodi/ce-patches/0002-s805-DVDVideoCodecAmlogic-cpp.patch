@@ -4,7 +4,7 @@
  #include "DVDCodecs/DVDFactoryCodec.h"
  #include "utils/MemUtils.h"
  #include "DVDVideoCodecAmlogic.h"
-+#include "utils/AMLCompatSettings.h"
++#include "utils/AMLCompat.h"
  #include "cores/VideoPlayer/Interface/TimingConstants.h"
  #include "DVDStreamInfo.h"
  #include "AMLCodec.h"
@@ -17,7 +17,15 @@
      return false;
    if ((hints.stills && hints.fpsrate == 0) || hints.width == 0)
      return false;
-@@ -116,7 +117,7 @@
+@@ -104,7 +105,6 @@
+     Close();
+ 
+   m_hints = hints;
+-  m_hints.pClock = hints.pClock;
+ 
+   CLog::Log(LOGDEBUG, "{}::{} - codec {:d} profile:{:d} extra_size:{:d} fps:{:d}/{:d}",
+     __MODULE_NAME__, __FUNCTION__, m_hints.codec, m_hints.profile, m_hints.extradata.GetSize(), m_hints.fpsrate, m_hints.fpsscale);
+@@ -116,7 +116,7 @@
        break;
      case AV_CODEC_ID_MPEG1VIDEO:
      case AV_CODEC_ID_MPEG2VIDEO:
@@ -26,7 +34,7 @@
          goto FAIL;
  
        switch(m_hints.profile)
-@@ -141,9 +142,9 @@
+@@ -141,9 +141,9 @@
        m_pFormatName = "am-mpeg2";
        break;
      case AV_CODEC_ID_H264:
@@ -39,7 +47,7 @@
          goto FAIL;
        }
        switch(hints.profile)
-@@ -209,7 +210,7 @@
+@@ -209,7 +209,7 @@
      case AV_CODEC_ID_MPEG4:
      case AV_CODEC_ID_MSMPEG4V2:
      case AV_CODEC_ID_MSMPEG4V3:
@@ -48,7 +56,7 @@
          goto FAIL;
        m_pFormatName = "am-mpeg4";
        break;
-@@ -232,22 +233,18 @@
+@@ -232,22 +232,18 @@
        goto FAIL;
      case AV_CODEC_ID_VC1:
      case AV_CODEC_ID_WMV3:
@@ -76,7 +84,7 @@
            goto FAIL;
          }
        }
-@@ -312,15 +309,12 @@
+@@ -312,15 +308,11 @@
        {
          if (aml_support_dolby_vision())
          {
@@ -89,10 +97,82 @@
 +
 +          if (!user_dv_disable && aml_compat::SETTING_COREELEC_AMLOGIC_DV_LED == AML_DV_TV_LED)
            {
-             m_bitstream->SetDoviZeroLevel5(
+-            m_bitstream->SetDoviZeroLevel5(
 -                CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(
 -                    CSettings::SETTING_COREELEC_AMLOGIC_DOVIZEROLEVEL5));
-+                aml_compat::SETTING_COREELEC_AMLOGIC_DOVIZEROLEVEL5);
++            /* S805: sem DV */
            }
          }
        }
+@@ -422,53 +414,9 @@
+   {
+     if (m_bitstream)
+     {
+-      if (packet.isDualStream && aml_dolby_vision_enabled())
+-      {
+-        CLog::Log(LOGDEBUG, LOGVIDEO, "CDVDVideoCodecAmlogic::{}: {} package with dts: {:.3f}, pts: {:.3f} and size {} arrived, list {} empty", __FUNCTION__,
+-          packet.isELPackage ? "EL" : "BL", packet.dts/DVD_TIME_BASE, packet.pts/DVD_TIME_BASE, iSize, m_packages.empty() ? "is" : "is not");
+-
+-        if (!m_packages.empty())
+-        {
+-          // convert bl and el package to single package
+-          DLDemuxPacket dual_layer_packet = m_packages.front();
+-          uint8_t *pDataBackup = std::get<0>(dual_layer_packet);
+-          uint32_t iSizeBackup = std::get<1>(dual_layer_packet);
+-          bool isELPackageBackup = std::get<2>(dual_layer_packet);
+-
+-          if (isELPackageBackup != packet.isELPackage)
+-          {
+-            if (packet.isELPackage)
+-            {
+-              CLog::Log(LOGDEBUG, LOGVIDEO, "CDVDVideoCodecAmlogic::{}: found BL package with dts: {:.3f}, pts: {:.3f} and size {} in list", __FUNCTION__,
+-                packet.dts/DVD_TIME_BASE, packet.pts/DVD_TIME_BASE, iSizeBackup);
+-              dual_layer_converted = m_bitstream->Convert(pDataBackup, iSizeBackup, pData, iSize);
+-            }
+-            else
+-            {
+-              CLog::Log(LOGDEBUG, LOGVIDEO, "CDVDVideoCodecAmlogic::{}: found EL package with dts: {:.3f}, pts: {:.3f} and size {} in list", __FUNCTION__,
+-                packet.dts/DVD_TIME_BASE, packet.pts/DVD_TIME_BASE, iSizeBackup);
+-              dual_layer_converted = m_bitstream->Convert(pData, iSize, pDataBackup, iSizeBackup);
+-            }
+-          }
+-        }
+-
+-        if (!dual_layer_converted)
+-        {
+-          // backup package and don't send to decoder yet
+-          uint8_t *pDataBackup = static_cast<uint8_t*>(KODI::MEMORY::AlignedMalloc(packet.iSize + AV_INPUT_BUFFER_PADDING_SIZE, 16));
+-          memcpy(pDataBackup, packet.pData, packet.iSize);
+-          m_packages.push_back(std::make_tuple(pDataBackup, iSize, packet.isELPackage));
+-          CLog::Log(LOGDEBUG, LOGVIDEO, "CDVDVideoCodecAmlogic::{}: did add {} package with dts: {:.3f}, pts: {:.3f} and size {} in list", __FUNCTION__,
+-            packet.isELPackage ? "EL" : "BL", packet.dts/DVD_TIME_BASE, packet.pts/DVD_TIME_BASE, packet.iSize);
+-
+-          return true;
+-        }
+-      }
+-      else
+-      {
++      // S805: sem DV de dupla camada
+         if (!m_bitstream->Convert(pData, iSize))
+           return true;
+-      }
+ 
+       if (!m_bitstream->CanStartDecode())
+       {
+@@ -477,7 +425,6 @@
+       }
+       pData = m_bitstream->GetConvertBuffer();
+       iSize = m_bitstream->GetConvertSize();
+-      dovi_el_type = m_bitstream->GetDoviElType();
+     }
+     else if (!m_has_keyframe && m_bitparser)
+     {
+@@ -650,7 +597,7 @@
+   if (m_h264_sequence)
+   {
+     // probe demux for SPS NAL and decode aspect ratio
+-    if (CBitstreamConverter::h264_sequence_header(pData, iSize, m_h264_sequence))
++    if (aml_compat::h264_sequence_header(pData, iSize, m_h264_sequence))
+     {
+       m_h264_sequence_pts = pts;
+       if (m_h264_sequence_pts == DVD_NOPTS_VALUE)

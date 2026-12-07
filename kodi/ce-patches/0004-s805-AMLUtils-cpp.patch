@@ -4,10 +4,62 @@
  #include <regex>
  
  #include "AMLUtils.h"
-+#include "utils/AMLCompatSettings.h"
++#include "utils/AMLCompat.h"
  #include "utils/log.h"
  #include "utils/StringUtils.h"
  #include "windowing/GraphicContext.h"
+@@ -66,7 +67,7 @@
+     CRegExp regexp;
+     regexp.RegComp("The Rx don't support DolbyVision");
+     std::string valstr;
+-    CSysfsPath dv_cap{"/sys/devices/virtual/amhdmitx/amhdmitx0/dv_cap"};
++    CSysfsPathW dv_cap{"/sys/devices/virtual/amhdmitx/amhdmitx0/dv_cap"};
+     if (dv_cap.Exists())
+     {
+       valstr = dv_cap.Get<std::string>().value();
+@@ -87,7 +88,7 @@
+     regexp_dv_rgb.RegComp("DV_RGB_444_8BIT");
+     regexp_dv_ll.RegComp("LL_YCbCr_422_12BIT");
+     std::string valstr;
+-    CSysfsPath dv_cap_sys{"/sys/devices/virtual/amhdmitx/amhdmitx0/dv_cap"};
++    CSysfsPathW dv_cap_sys{"/sys/devices/virtual/amhdmitx/amhdmitx0/dv_cap"};
+     if (dv_cap_sys.Exists())
+     {
+       valstr = dv_cap_sys.Get<std::string>().value();
+@@ -105,7 +106,7 @@
+ 
+   if (support_3d == -1)
+   {
+-    CSysfsPath amhdmitx0_support_3d{"/sys/class/amhdmitx/amhdmitx0/support_3d"};
++    CSysfsPathW amhdmitx0_support_3d{"/sys/class/amhdmitx/amhdmitx0/support_3d"};
+     if (amhdmitx0_support_3d.Exists())
+       support_3d = amhdmitx0_support_3d.Get<int>().value();
+     else
+@@ -123,7 +124,7 @@
+   CRegExp regexp;
+   regexp.RegComp(regex);
+   std::string valstr;
+-  CSysfsPath vcodec_profile{"/sys/class/amstream/vcodec_profile"};
++  CSysfsPathW vcodec_profile{"/sys/class/amstream/vcodec_profile"};
+   if (vcodec_profile.Exists())
+   {
+     valstr = vcodec_profile.Get<std::string>().value();
+@@ -215,13 +216,13 @@
+ 
+   if (support_dv == -1)
+   {
+-    CSysfsPath support_info{"/sys/class/amdolby_vision/support_info"};
++    CSysfsPathW support_info{"/sys/class/amdolby_vision/support_info"};
+     support_dv = 0;
+     if (support_info.Exists())
+     {
+       support_dv = (int)((support_info.Get<int>().value() & 7) == 7);
+       if (support_dv == 1) {
+-        CSysfsPath ko_info{"/sys/class/amdolby_vision/ko_info"};
++        CSysfsPathW ko_info{"/sys/class/amdolby_vision/ko_info"};
+         if (ko_info.Exists())
+           CLog::Log(LOGDEBUG, "Amlogic Dolby Vision info: {}", ko_info.Get<std::string>().value().c_str());
+       }
 @@ -234,7 +235,7 @@
  bool aml_dolby_vision_enabled()
  {
@@ -17,6 +69,61 @@
  
    if (dv_enabled == -1)
      dv_enabled = (!!aml_support_dolby_vision() && !!aml_display_support_dv());
+@@ -248,7 +249,7 @@
+ 
+   if (has_frac_rate_policy == -1)
+   {
+-    CSysfsPath amhdmitx0_frac_rate_policy{"/sys/class/amhdmitx/amhdmitx0/frac_rate_policy"};
++    CSysfsPathW amhdmitx0_frac_rate_policy{"/sys/class/amhdmitx/amhdmitx0/frac_rate_policy"};
+     has_frac_rate_policy = static_cast<int>(amhdmitx0_frac_rate_policy.Exists());
+   }
+ 
+@@ -257,7 +258,7 @@
+ 
+ bool aml_video_started()
+ {
+-  CSysfsPath videostarted{"/sys/class/tsync/videostarted"};
++  CSysfsPathW videostarted{"/sys/class/tsync/videostarted"};
+   return (StringUtils::EqualsNoCase(videostarted.Get<std::string>().value(), "0x1"));
+ }
+ 
+@@ -268,14 +269,14 @@
+   if (_mute == -1 || (_mute != !!mute))
+   {
+     _mute = !!mute;
+-    CSysfsPath("/sys/class/amhdmitx/amhdmitx0/vid_mute", _mute);
++    CSysfsPathW("/sys/class/amhdmitx/amhdmitx0/vid_mute", _mute);
+     CLog::Log(LOGDEBUG, "AMLUtils::{} - {} video", __FUNCTION__, mute ? "mute" : "unmute");
+   }
+ }
+ 
+ void aml_set_audio_passthrough(bool passthrough)
+ {
+-  CSysfsPath("/sys/class/audiodsp/digital_raw", (passthrough ? 2 : 0));
++  CSysfsPathW("/sys/class/audiodsp/digital_raw", (passthrough ? 2 : 0));
+ }
+ 
+ void aml_set_3d_video_mode(unsigned int mode, bool framepacking_support, int view_mode)
+@@ -287,8 +288,8 @@
+       CLog::Log(LOGERROR, "AMLUtils::{} - unable to set 3D video mode 0x%x", __FUNCTION__, mode);
+     close(fd);
+ 
+-    CSysfsPath("/sys/module/amvideo/parameters/framepacking_support", framepacking_support ? 1 : 0);
+-    CSysfsPath("/sys/module/amvdec_h264mvc/parameters/view_mode", view_mode);
++    CSysfsPathW("/sys/module/amvideo/parameters/framepacking_support", framepacking_support ? 1 : 0);
++    CSysfsPathW("/sys/module/amvdec_h264mvc/parameters/view_mode", view_mode);
+   }
+ }
+ 
+@@ -361,7 +362,7 @@
+   std::string axis;
+   int value[8];
+ 
+-  CSysfsPath display_axis{"/sys/class/display/axis"};
++  CSysfsPathW display_axis{"/sys/class/display/axis"};
+   if (display_axis.Exists())
+     axis = display_axis.Get<std::string>().value();
+ 
 @@ -381,7 +382,7 @@
    if(!mode)
      return false;
@@ -26,3 +133,177 @@
    std::string fromMode = mode;
    StringUtils::Trim(fromMode);
    // strips, for example, 720p* to 720p
+@@ -496,7 +497,7 @@
+ bool aml_get_native_resolution(RESOLUTION_INFO *res)
+ {
+   std::string mode;
+-  CSysfsPath display_mode{"/sys/class/display/mode"};
++  CSysfsPathW display_mode{"/sys/class/display/mode"};
+   if (display_mode.Exists())
+     mode = display_mode.Get<std::string>().value();
+   bool result = aml_mode_to_resolution(mode.c_str(), res);
+@@ -504,7 +505,7 @@
+   if (aml_has_frac_rate_policy())
+   {
+     int fractional_rate = 0;
+-    CSysfsPath frac_rate_policy{"/sys/class/amhdmitx/amhdmitx0/frac_rate_policy"};
++    CSysfsPathW frac_rate_policy{"/sys/class/amhdmitx/amhdmitx0/frac_rate_policy"};
+     if (frac_rate_policy.Exists())
+       fractional_rate = frac_rate_policy.Get<int>().value();
+     if (fractional_rate == 1)
+@@ -522,7 +523,7 @@
+   aml_handle_display_stereo_mode(stereo_mode);
+   result = aml_set_display_resolution(res, framebuffer_name, force_mode_switch);
+   if (stereo_mode != RENDER_STEREO_MODE_OFF)
+-    CSysfsPath("/sys/class/amhdmitx/amhdmitx0/phy", 1);
++    CSysfsPathW("/sys/class/amhdmitx/amhdmitx0/phy", 1);
+ 
+ 
+   aml_handle_scale(res);
+@@ -534,20 +535,20 @@
+ {
+   std::string valstr, addstr;
+ 
+-  CSysfsPath user_dcapfile{CSpecialProtocol::TranslatePath("special://home/userdata/disp_cap")};
++  CSysfsPathW user_dcapfile{CSpecialProtocol::TranslatePath("special://home/userdata/disp_cap")};
+ 
+   if (!user_dcapfile.Exists())
+   {
+-    CSysfsPath dcapfile{"/sys/class/amhdmitx/amhdmitx0/disp_cap"};
++    CSysfsPathW dcapfile{"/sys/class/amhdmitx/amhdmitx0/disp_cap"};
+     if (dcapfile.Exists())
+       valstr = dcapfile.Get<std::string>().value();
+     else
+       return false;
+ 
+-    CSysfsPath vesa{"/flash/vesa.enable"};
++    CSysfsPathW vesa{"/flash/vesa.enable"};
+     if (vesa.Exists())
+     {
+-      CSysfsPath vesa_cap{"/sys/class/amhdmitx/amhdmitx0/vesa_cap"};
++      CSysfsPathW vesa_cap{"/sys/class/amhdmitx/amhdmitx0/vesa_cap"};
+       if (vesa_cap.Exists())
+       {
+         addstr = vesa_cap.Get<std::string>().value();
+@@ -555,14 +556,14 @@
+       }
+     }
+ 
+-    CSysfsPath custom_mode{"/sys/class/amhdmitx/amhdmitx0/custom_mode"};
++    CSysfsPathW custom_mode{"/sys/class/amhdmitx/amhdmitx0/custom_mode"};
+     if (custom_mode.Exists())
+     {
+       addstr = custom_mode.Get<std::string>().value();
+       valstr += "\n" + addstr;
+     }
+ 
+-    CSysfsPath user_daddfile{CSpecialProtocol::TranslatePath("special://home/userdata/disp_add")};
++    CSysfsPathW user_daddfile{CSpecialProtocol::TranslatePath("special://home/userdata/disp_add")};
+     if (user_daddfile.Exists())
+     {
+       addstr = user_daddfile.Get<std::string>().value();
+@@ -574,10 +575,10 @@
+ 
+   if (aml_display_support_3d())
+   {
+-    CSysfsPath user_dcapfile_3d{CSpecialProtocol::TranslatePath("special://home/userdata/disp_cap_3d")};
++    CSysfsPathW user_dcapfile_3d{CSpecialProtocol::TranslatePath("special://home/userdata/disp_cap_3d")};
+     if (!user_dcapfile_3d.Exists())
+     {
+-      CSysfsPath dcapfile3d{"/sys/class/amhdmitx/amhdmitx0/disp_cap_3d"};
++      CSysfsPathW dcapfile3d{"/sys/class/amhdmitx/amhdmitx0/disp_cap_3d"};
+       if (dcapfile3d.Exists())
+       {
+         addstr = dcapfile3d.Get<std::string>().value();
+@@ -645,11 +646,11 @@
+   else
+     CLog::Log(LOGDEBUG, "{}: try to set mode: {}", __FUNCTION__, mode.c_str());
+ 
+-  CSysfsPath display_mode{"/sys/class/display/mode"};
++  CSysfsPathW display_mode{"/sys/class/display/mode"};
+   if (display_mode.Exists())
+     cur_mode = display_mode.Get<std::string>().value();
+ 
+-  CSysfsPath amhdmitx0_custom_mode{"/sys/class/amhdmitx/amhdmitx0/custom_mode"};
++  CSysfsPathW amhdmitx0_custom_mode{"/sys/class/amhdmitx/amhdmitx0/custom_mode"};
+   if (amhdmitx0_custom_mode.Exists())
+     custom_mode = amhdmitx0_custom_mode.Get<std::string>().value();
+ 
+@@ -662,7 +663,7 @@
+   {
+     int cur_fractional_rate;
+     int fractional_rate = (res.fRefreshRate == floor(res.fRefreshRate)) ? 0 : 1;
+-    CSysfsPath amhdmitx0_frac_rate_policy{"/sys/class/amhdmitx/amhdmitx0/frac_rate_policy"};
++    CSysfsPathW amhdmitx0_frac_rate_policy{"/sys/class/amhdmitx/amhdmitx0/frac_rate_policy"};
+     if (amhdmitx0_frac_rate_policy.Exists())
+       cur_fractional_rate = amhdmitx0_frac_rate_policy.Get<int>().value();
+ 
+@@ -701,7 +702,7 @@
+ 
+   if (kernel_stereo_mode == -1)
+   {
+-    CSysfsPath _kernel_stereo_mode{"/sys/class/amhdmitx/amhdmitx0/stereo_mode"};
++    CSysfsPathW _kernel_stereo_mode{"/sys/class/amhdmitx/amhdmitx0/stereo_mode"};
+     if (_kernel_stereo_mode.Exists())
+       kernel_stereo_mode = _kernel_stereo_mode.Get<int>().value();
+   }
+@@ -726,7 +727,7 @@
+     }
+ 
+     CLog::Log(LOGDEBUG, "AMLUtils::{} setting new mode: {}", __FUNCTION__, command);
+-    CSysfsPath("/sys/class/amhdmitx/amhdmitx0/config", command);
++    CSysfsPathW("/sys/class/amhdmitx/amhdmitx0/config", command);
+     kernel_stereo_mode = stereo_mode;
+   }
+ }
+@@ -738,17 +739,17 @@
+   char waxis_str[256] = {0};
+   sprintf(waxis_str, "0 0 %d %d", res.iScreenWidth-1, res.iScreenHeight-1);
+ 
+-  CSysfsPath("/sys/class/graphics/fb0/free_scale", 0);
+-  CSysfsPath("/sys/class/graphics/fb0/free_scale_axis", fsaxis_str);
+-  CSysfsPath("/sys/class/graphics/fb0/window_axis", waxis_str);
+-  CSysfsPath("/sys/class/graphics/fb0/free_scale", 0x10001);
++  CSysfsPathW("/sys/class/graphics/fb0/free_scale", 0);
++  CSysfsPathW("/sys/class/graphics/fb0/free_scale_axis", fsaxis_str);
++  CSysfsPathW("/sys/class/graphics/fb0/window_axis", waxis_str);
++  CSysfsPathW("/sys/class/graphics/fb0/free_scale", 0x10001);
+ }
+ 
+ void aml_disable_freeScale()
+ {
+   // turn off frame buffer freescale
+-  CSysfsPath("/sys/class/graphics/fb0/free_scale", 0);
+-  CSysfsPath("/sys/class/graphics/fb1/free_scale", 0);
++  CSysfsPathW("/sys/class/graphics/fb0/free_scale", 0);
++  CSysfsPathW("/sys/class/graphics/fb1/free_scale", 0);
+ }
+ 
+ void aml_set_framebuffer_resolution(const RESOLUTION_INFO &res, std::string framebuffer_name)
+@@ -783,7 +784,7 @@
+ 
+ bool aml_read_reg(const std::string &reg, uint32_t &reg_val)
+ {
+-  CSysfsPath paddr{"/sys/kernel/debug/aml_reg/paddr"};
++  CSysfsPathW paddr{"/sys/kernel/debug/aml_reg/paddr"};
+   if (paddr.Exists())
+   {
+     paddr.Set(reg);
+@@ -824,7 +825,7 @@
+ {
+   if (aml_has_capability_ignore_alpha())
+   {
+-    CSysfsPath fb0_debug{"/sys/class/graphics/fb0/debug"};
++    CSysfsPathW fb0_debug{"/sys/class/graphics/fb0/debug"};
+     if (fb0_debug.Exists())
+     {
+       fb0_debug.Set("write 0x1a2d 0x7fc0");
+@@ -838,7 +839,7 @@
+ {
+   if (aml_has_capability_ignore_alpha())
+   {
+-    CSysfsPath fb0_debug{"/sys/class/graphics/fb0/debug"};
++    CSysfsPathW fb0_debug{"/sys/class/graphics/fb0/debug"};
+     if (fb0_debug.Exists())
+     {
+       fb0_debug.Set("write 0x1a2d 0x3fc0");

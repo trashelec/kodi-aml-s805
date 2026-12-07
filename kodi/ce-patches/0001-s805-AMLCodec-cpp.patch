@@ -4,7 +4,7 @@
  
  
  #include "AMLCodec.h"
-+#include "utils/AMLCompatSettings.h"
++#include "utils/AMLCompat.h"
  #include "DynamicDll.h"
  
  #include "cores/VideoPlayer/Interface/TimingConstants.h"
@@ -58,7 +58,18 @@
        mpeg12_add_frame_dec_info(para);
  
    }
-@@ -2010,12 +2010,12 @@
+@@ -1870,9 +1870,8 @@
+   m_vadj1_enabled = false;
+   m_hints = hints;
+   m_state = 0;
+-  m_hints.pClock = hints.pClock;
+   m_tp_last_frame = std::chrono::system_clock::now();
+-  m_decoder_timeout = CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_videoDecoderTimeout;
++  m_decoder_timeout = aml_compat::VIDEO_DECODER_TIMEOUT;
+   m_buffer_level_ready = false;
+ 
+   if (!OpenAmlVideo(hints))
+@@ -2010,12 +2009,12 @@
    am_private->gcodec.ratio       = am_private->video_ratio;
    am_private->gcodec.ratio64     = am_private->video_ratio64;
    am_private->gcodec.param       = NULL;
@@ -73,8 +84,18 @@
    bool dv_enable(device_support_dv && !user_dv_disable &&
      hints.hdrType == StreamHdrType::HDR_TYPE_DOLBYVISION && (aml_display_support_dv() || hints.dovi.dv_profile == 5));
    CLog::Log(LOGINFO, "CAMLCodec::OpenDecoder Amlogic device {} support DV, DV is {} by user, display {} support DV, DV system is {}",
-@@ -2031,7 +2031,7 @@
-     CSysfsPath dolby_vision_ll_policy{"/sys/module/amdolby_vision/parameters/dolby_vision_ll_policy"};
+@@ -2024,14 +2023,14 @@
+   if (dv_enable)
+   {
+     // enable Dolby Vision
+-    CSysfsPath("/sys/module/amdolby_vision/parameters/dolby_vision_enable", 'Y');
++    CSysfsPathW("/sys/module/amdolby_vision/parameters/dolby_vision_enable", 'Y');
+ 
+     // force player led mode when enabled
+-    CSysfsPath dolby_vision_flags{"/sys/module/amdolby_vision/parameters/dolby_vision_flags"};
+-    CSysfsPath dolby_vision_ll_policy{"/sys/module/amdolby_vision/parameters/dolby_vision_ll_policy"};
++    CSysfsPathW dolby_vision_flags{"/sys/module/amdolby_vision/parameters/dolby_vision_flags"};
++    CSysfsPathW dolby_vision_ll_policy{"/sys/module/amdolby_vision/parameters/dolby_vision_ll_policy"};
      if (dolby_vision_flags.Exists() && dolby_vision_ll_policy.Exists())
      {
 -      if (CServiceBroker::GetSettingsComponent()->GetSettings()->GetInt(CSettings::SETTING_COREELEC_AMLOGIC_DV_LED) == AML_DV_PLAYER_LED)
@@ -82,7 +103,48 @@
        {
          dolby_vision_flags.Set(dolby_vision_flags.Get<unsigned int>().value() | FLAG_FORCE_DV_LL);
          dolby_vision_ll_policy.Set(DOLBY_VISION_LL_YUV422);
-@@ -2157,17 +2157,12 @@
+@@ -2048,7 +2047,7 @@
+     {
+       if (dovi_el_type != ELType::TYPE_MEL) // use stream path if not MEL
+       {
+-        CSysfsPath amdolby_vision_debug{"/sys/class/amdolby_vision/debug"};
++        CSysfsPathW amdolby_vision_debug{"/sys/class/amdolby_vision/debug"};
+         if (amdolby_vision_debug.Exists())
+           amdolby_vision_debug.Set("enable_fel 1");
+         am_private->gcodec.dec_mode = STREAM_TYPE_STREAM;
+@@ -2058,14 +2057,14 @@
+   else if (device_support_dv)
+   {
+     // disable Dolby Vision
+-    CSysfsPath("/sys/module/amdolby_vision/parameters/dolby_vision_enable", 'N');
++    CSysfsPathW("/sys/module/amdolby_vision/parameters/dolby_vision_enable", 'N');
+   }
+ 
+   // DEC_CONTROL_FLAG_DISABLE_FAST_POC
+-  CSysfsPath("/sys/module/amvdec_h264/parameters/dec_control", 4);
+-
+-  CSysfsPath di_debug_flag{"/sys/module/di/parameters/di_debug_flag"};
+-  CSysfsPath di_debug{"/sys/class/deinterlace/di0/debug"};
++  CSysfsPathW("/sys/module/amvdec_h264/parameters/dec_control", 4);
++
++  CSysfsPathW di_debug_flag{"/sys/module/di/parameters/di_debug_flag"};
++  CSysfsPathW di_debug{"/sys/class/deinterlace/di0/debug"};
+   if (di_debug_flag.Exists() && di_debug.Exists())
+   {
+     if (am_private->video_format == VFORMAT_VC1) 					/* workaround to fix slowdown VC1 progressive */
+@@ -2141,9 +2140,9 @@
+       if (m_hints.ptsinvalid)
+         am_private->gcodec.param = (void*)(EXTERNAL_PTS | SYNC_OUTSIDE);
+       if (am_private->gcodec.dec_mode == STREAM_TYPE_STREAM)
+-        CSysfsPath("/sys/module/amvdec_h265/parameters/nal_skip_policy", 1);
++        CSysfsPathW("/sys/module/amvdec_h265/parameters/nal_skip_policy", 1);
+       else
+-        CSysfsPath("/sys/module/amvdec_h265/parameters/nal_skip_policy", 2);
++        CSysfsPathW("/sys/module/amvdec_h265/parameters/nal_skip_policy", 2);
+       break;
+     case VFORMAT_VP9:
+       am_private->gcodec.format = VIDEO_DEC_FORMAT_VP9;
+@@ -2157,17 +2156,12 @@
    // translate from generic to firmware version dependent
    m_dll->codec_init_para(&am_private->gcodec, &am_private->vcodec);
  
@@ -102,20 +164,82 @@
 +  if (am_private->gcodec.dec_mode == STREAM_TYPE_SINGLE)
 +    SetVfmMap("default", "decoder amlvideo amvideo"); // S805: sem ppmgr nem di
 +  // S805: amlvideo devolve indice + PTS no DQBUF (como no Kodi 18 do LibreELEC-AML)
-+  CSysfsPath("/sys/module/amvdecw/parameters/freerun_mode", 3);
++  CSysfsPathW("/sys/module/amvdecw/parameters/freerun_mode", 3);
  
    int ret = m_dll->codec_init(&am_private->vcodec);
    if (ret != CODEC_ERROR_NONE)
-@@ -2322,8 +2317,6 @@
+@@ -2187,7 +2181,7 @@
+   m_dll->codec_set_cntl_avthresh(&am_private->vcodec, AV_SYNC_THRESH);
+   m_dll->codec_set_cntl_syncthresh(&am_private->vcodec, 0);
+   // disable tsync, we are playing video disconnected from audio.
+-  CSysfsPath("/sys/class/tsync/enable", 0);
++  CSysfsPathW("/sys/class/tsync/enable", 0);
+ 
+   am_private->am_pkt.codec = &am_private->vcodec;
+   am_private->hdr_buf.size = 0;
+@@ -2198,13 +2192,13 @@
+   m_display_rect = CRect(0, 0, CDisplaySettings::GetInstance().GetCurrentResolutionInfo().iWidth, CDisplaySettings::GetInstance().GetCurrentResolutionInfo().iHeight);
+ 
+   std::string strScaler;
+-  CSysfsPath ppscaler{"/sys/class/ppmgr/ppscaler"};
++  CSysfsPathW ppscaler{"/sys/class/ppmgr/ppscaler"};
+   if (ppscaler.Exists())
+     strScaler = ppscaler.Get<std::string>().value();
+   if (strScaler.find("enabled") == std::string::npos)     // Scaler not enabled, use screen size
+     m_display_rect = CRect(0, 0, CDisplaySettings::GetInstance().GetCurrentResolutionInfo().iScreenWidth, CDisplaySettings::GetInstance().GetCurrentResolutionInfo().iScreenHeight);
+ 
+-  CSysfsPath("/sys/class/video/freerun_mode", 1);
++  CSysfsPathW("/sys/class/video/freerun_mode", 1);
+ 
+   // set video mute to hide waste frames
+   //aml_video_mute(true);
+@@ -2273,7 +2267,7 @@
+ std::string CAMLCodec::GetVfmMap(const std::string &name)
+ {
+   std::string vfmMap;
+-  CSysfsPath map{"/sys/class/vfm/map"};
++  CSysfsPathW map{"/sys/class/vfm/map"};
+   if (map.Exists())
+     vfmMap = map.Get<std::string>().value();
+   std::vector<std::string> sections = StringUtils::Split(vfmMap, '\n');
+@@ -2296,7 +2290,7 @@
+ 
+ void CAMLCodec::SetVfmMap(const std::string &name, const std::string &map)
+ {
+-  CSysfsPath vfm_map{"/sys/class/vfm/map"};
++  CSysfsPathW vfm_map{"/sys/class/vfm/map"};
+   if (vfm_map.Exists())
+   {
+     vfm_map.Set("rm " + name);
+@@ -2322,15 +2316,13 @@
  
    am_packet_release(&am_private->am_pkt);
    am_private->extradata = {};
 -  if (am_private->vcodec.config)
 -    free(am_private->vcodec.config);
    // return tsync to default so external apps work
-   CSysfsPath("/sys/class/tsync/enable", 1);
+-  CSysfsPath("/sys/class/tsync/enable", 1);
++  CSysfsPathW("/sys/class/tsync/enable", 1);
    // disable Dolby Vision driver
-@@ -2353,7 +2346,7 @@
+-  CSysfsPath dolby_vision_enable{"/sys/module/amdolby_vision/parameters/dolby_vision_enable"};
++  CSysfsPathW dolby_vision_enable{"/sys/module/amdolby_vision/parameters/dolby_vision_enable"};
+   if (dolby_vision_enable.Exists() && StringUtils::EqualsNoCase(dolby_vision_enable.Get<std::string>().value(), "Y"))
+   {
+-    CSysfsPath dv_video_on{"/sys/class/amdolby_vision/dv_video_on"};
++    CSysfsPathW dv_video_on{"/sys/class/amdolby_vision/dv_video_on"};
+     if (dv_video_on.Exists())
+     {
+       std::chrono::time_point<std::chrono::system_clock> now(std::chrono::system_clock::now());
+@@ -2340,7 +2332,7 @@
+     dolby_vision_enable.Set('N');
+   }
+ 
+-  CSysfsPath amdolby_vision_debug{"/sys/class/amdolby_vision/debug"};
++  CSysfsPathW amdolby_vision_debug{"/sys/class/amdolby_vision/debug"};
+   if (amdolby_vision_debug.Exists())
+     amdolby_vision_debug.Set("enable_fel 0");
+ 
+@@ -2353,7 +2345,7 @@
  {
    m_amlVideoFile.reset();
  
@@ -124,7 +248,16 @@
      SetVfmMap("default", m_defaultVfmMap);
  
    m_amlVideoFile = NULL;
-@@ -2635,8 +2628,8 @@
+@@ -2370,7 +2362,7 @@
+ 
+   // set the system blackout_policy to leave the last frame showing
+   int blackout_policy = 0;
+-  CSysfsPath video_blackout_policy{"/sys/class/video/blackout_policy"};
++  CSysfsPathW video_blackout_policy{"/sys/class/video/blackout_policy"};
+   if (video_blackout_policy.Exists())
+   {
+     blackout_policy = video_blackout_policy.Get<int>().value();
+@@ -2635,8 +2627,8 @@
    {
      m_last_pts = m_cur_pts;
  
@@ -135,3 +268,55 @@
  
      CLog::Log(LOGDEBUG, LOGAVTIMING, "CAMLCodec::DequeueBuffer: pts:{:.3f} idx:{:d}",
    			static_cast<double>(m_cur_pts) /  DVD_TIME_BASE, vbuf.index);
+@@ -2754,7 +2746,7 @@
+   if (saved_disable_video == disable_video)
+     return;
+ 
+-  CSysfsPath("/sys/class/video/disable_video", disable_video);
++  CSysfsPathW("/sys/class/video/disable_video", disable_video);
+   saved_disable_video = disable_video;
+ }
+ 
+@@ -2764,7 +2756,7 @@
+   // output zoom range is 2 to 300 with default of 100.
+   // we limit that to a range of 50 to 200 with default of 100.
+   int aml_zoom = 100 * zoom;
+-  CSysfsPath("/sys/class/video/zoom", aml_zoom);
++  CSysfsPathW("/sys/class/video/zoom", aml_zoom);
+ }
+ 
+ void CAMLCodec::SetVideoContrast(const int contrast)
+@@ -2772,19 +2764,19 @@
+   // input contrast range is 0 to 100 with default of 50.
+   // output contrast range is -127 to 127 with default of 0.
+   int aml_contrast = (127 * (contrast - 50)) / 50;
+-  CSysfsPath("/sys/class/amvecm/contrast1", aml_contrast);
++  CSysfsPathW("/sys/class/amvecm/contrast1", aml_contrast);
+ }
+ void CAMLCodec::SetVideoBrightness(const int brightness)
+ {
+   // input brightness range is 0 to 100 with default of 50.
+   // output brightness range is -255 to 255 with default of 0.
+   int aml_brightness = (255 * (brightness - 50)) / 50;
+-  CSysfsPath("/sys/class/amvecm/brightness1", aml_brightness);
++  CSysfsPathW("/sys/class/amvecm/brightness1", aml_brightness);
+ }
+ void CAMLCodec::SetVideoSaturation(const int saturation)
+ {
+   // output saturation range is -127 to 127 with default of 127.
+-  CSysfsPath("/sys/class/video/saturation", saturation);
++  CSysfsPathW("/sys/class/video/saturation", saturation);
+ }
+ 
+ void CAMLCodec::SetVideoRect(const CRect &SrcRect, const CRect &DestRect)
+@@ -2990,8 +2982,8 @@
+ 
+   int screen_mode = CDisplaySettings::GetInstance().IsNonLinearStretched() ? 4 : 1;
+ 
+-  CSysfsPath("/sys/class/video/axis", video_axis);
+-  CSysfsPath("/sys/class/video/screen_mode", screen_mode);
++  CSysfsPathW("/sys/class/video/axis", video_axis);
++  CSysfsPathW("/sys/class/video/screen_mode", screen_mode);
+ 
+   // we only get called once gui has changed to something
+   // that would show video playback, so show it.

@@ -10,7 +10,7 @@ CE = os.path.join(RAIZ, "ce")
 SAIDA = os.path.join(RAIZ, "ce-patches")
 VID = "xbmc/cores/VideoPlayer/DVDCodecs/Video/"
 REN = "xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/"
-INC = '#include "utils/AMLCompatSettings.h"\n'
+INC = '#include "utils/AMLCompat.h"\n'
 
 
 def troca(s, a, b, n=1):
@@ -73,12 +73,34 @@ def amlcodec(s):
 """, """    // S805 (3.10): PTS de 32 bits em 90 kHz no tv_usec
     m_cur_pts = static_cast<uint64_t>(static_cast<uint32_t>(vbuf.timestamp.tv_usec)) * DVD_TIME_BASE / PTS_FREQ;
 """)
-    s = configuracoes(s)
+    s = troca(s, "  m_hints.pClock = hints.pClock;\n", "")
+    s = troca(s, "CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_videoDecoderTimeout",
+              "aml_compat::VIDEO_DECODER_TIMEOUT")
+    s = sysfs(configuracoes(s))
     return inclui(s, '#include "AMLCodec.h"\n')
 
 
+def sysfs(s):
+    """CSysfsPath do fork escreve; o do Kodi 21 so le -> CSysfsPathW (compat)."""
+    return re.sub(r"\bCSysfsPath\b", "CSysfsPathW", s)
+
+
 def dvdamlogic(s):
+    s = troca(s, "  m_hints.pClock = hints.pClock;\n", "")
+    # DV: sem nivel 5 zerado nem pacotes de dupla camada (BL+EL)
+    s, n = re.subn(r"m_bitstream->SetDoviZeroLevel5\([^;]*\);", "/* S805: sem DV */", s)
+    assert n == 1
+    s, n = re.subn(r"      if \(packet\.isDualStream && aml_dolby_vision_enabled\(\)\)\n.*?"
+                   r"      else\n      \{\n(        if \(!m_bitstream->Convert\(pData, iSize\)\)\n          return true;\n)      \}\n",
+                   r"      // S805: sem DV de dupla camada\n\1", s, flags=re.S)
+    assert n == 1, "bloco dupla camada"
+    s = troca(s, "      dovi_el_type = m_bitstream->GetDoviElType();\n", "")
+    s = troca(s, "CBitstreamConverter::h264_sequence_header(", "aml_compat::h264_sequence_header(")
     return inclui(configuracoes(s), '#include "DVDVideoCodecAmlogic.h"\n')
+
+
+def amlcodec_h(s):
+    return troca(s, "#include <deque>\n", '#include "utils/AMLCompat.h"\n\n#include <deque>\n')
 
 
 def renderer(s):
@@ -86,7 +108,7 @@ def renderer(s):
 
 
 def amlutils(s):
-    return inclui(configuracoes(s), '#include "AMLUtils.h"\n')
+    return inclui(sysfs(configuracoes(s)), '#include "AMLUtils.h"\n')
 
 
 ARQS = [
@@ -94,6 +116,7 @@ ARQS = [
     (VID + "DVDVideoCodecAmlogic.cpp", dvdamlogic),
     (REN + "RendererAML.cpp", renderer),
     ("xbmc/utils/AMLUtils.cpp", amlutils),
+    (VID + "AMLCodec.h", amlcodec_h),
 ]
 
 os.makedirs(SAIDA, exist_ok=True)

@@ -4,7 +4,7 @@
   */
  
  #include "RendererAML.h"
-+#include "utils/AMLCompatSettings.h"
++#include "utils/AMLCompat.h"
  
  #include "cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecAmlogic.h"
  #include "cores/VideoPlayer/DVDCodecs/Video/AMLCodec.h"
