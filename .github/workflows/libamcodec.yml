@@ -33,7 +33,7 @@ jobs:
       - name: Build
         run: |
           mkdir -p out/usr/lib out/usr/include/amcodec
-          make -C src/amcodec CC=arm-linux-gnueabihf-gcc AR=arm-linux-gnueabihf-ar \
+          make -C src/amcodec CC="arm-linux-gnueabihf-gcc -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types -Wno-error=int-conversion" AR=arm-linux-gnueabihf-ar \
             LD=arm-linux-gnueabihf-ld STRIP=arm-linux-gnueabihf-strip \
             HEADERS_DIR=$PWD/out/usr/include/amcodec PREFIX=$PWD/out/usr install
           find out -type f | sort
