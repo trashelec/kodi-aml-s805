@@ -4,6 +4,8 @@ After=systemd-modules-load.service systemd-udev-settle.service
 
 [Service]
 Type=oneshot
+# o amvdecw pode carregar depois: espera ate 2 min pelo sysfs dele
+ExecStartPre=/bin/sh -c 'for i in $(seq 1 120); do [ -e /sys/module/amvdecw/parameters/player ] && [ -e /sys/class/vfm/map ] && exit 0; sleep 1; done; exit 0'
 ExecStart=/usr/local/sbin/aml-kodi-sysfs.sh
 RemainAfterExit=yes
 
