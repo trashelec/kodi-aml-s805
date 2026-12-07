@@ -1,0 +1,45 @@
+name: libamcodec (armhf, trixie)
+
+on:
+  push:
+    paths: [".github/workflows/libamcodec.yml", "libamcodec/**"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    env:
+      # mesma versao e hash do LibreELEC-AML 9.2.8 (S805, kernel 3.10):
+      # packages/amlogic/multimedia/libamcodec/package.mk, caso arm
+      VER: 5e23a81
+      SHA: 412cfafbd9725f5186b884b9599ff6561d2031b44d9873e79d377631a2b5f9b9
+    steps:
+      - name: Dependencias
+        run: |
+          dpkg --add-architecture armhf
+          apt-get update -q
+          apt-get install -y -q --no-install-recommends crossbuild-essential-armhf \
+            libasound2-dev:armhf curl ca-certificates make file
+      - uses: actions/checkout@v4
+      - name: Fonte
+        run: |
+          curl -fsSL -o src.tgz https://github.com/dtechsrv/libamcodec/archive/$VER.tar.gz
+          echo "$SHA  src.tgz" | sha256sum -c
+          mkdir src && tar xzf src.tgz -C src --strip-components=1
+          # como o package.mk do LibreELEC: sem a libamadec
+          sed -e "s|-lamadec||g" -i src/amcodec/Makefile
+          for p in libamcodec/patches/*.patch; do [ -f "$p" ] && patch -d src -p1 < "$p"; done; true
+      - name: Build
+        run: |
+          mkdir -p out/usr/lib out/usr/include/amcodec
+          make -C src/amcodec CC=arm-linux-gnueabihf-gcc AR=arm-linux-gnueabihf-ar \
+            LD=arm-linux-gnueabihf-ld STRIP=arm-linux-gnueabihf-strip \
+            HEADERS_DIR=$PWD/out/usr/include/amcodec PREFIX=$PWD/out/usr install
+          find out -type f | sort
+          file out/usr/lib/*.so* || true
+          arm-linux-gnueabihf-nm -D --undefined-only out/usr/lib/libamcodec.so* | grep -v GLIBC || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libamcodec-armhf
+          path: out
