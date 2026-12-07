@@ -1,0 +1,11 @@
+[Unit]
+Description=Permissoes de sysfs do amports/vfm para o Kodi (AMLCodec)
+After=systemd-modules-load.service systemd-udev-settle.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/aml-kodi-sysfs.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
