@@ -31,7 +31,7 @@ done
 if [ "${MODO:-deb}" = check ]; then
   # so configura e compila os objetos do AML (iteracao rapida)
   export DEB_BUILD_OPTIONS="nocheck"
-  debian/rules override_dh_auto_configure > /tmp/conf.log 2>&1 || { tail -n 80 /tmp/conf.log; exit 1; }
+  debian/rules override_dh_auto_configure > /tmp/conf.log 2>&1 || { grep -n -A12 "CMake Error" /tmp/conf.log | head -n 80; ls xbmc/utils/AML*; exit 1; }
   B=$(ls -d obj-*)
   rc=0
   for o in AMLCodec DVDVideoCodecAmlogic RendererAML AMLUtils ScreenshotAML WinSystemGbmGLESContext; do
