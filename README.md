@@ -47,6 +47,7 @@ GitHub Actions (nada é compilado localmente):
 
 H.264 (1080p 23,976): toca, ~24 fps no amvideo, kodi.bin ~33% de um núcleo,
 A/V sem erro de sincronia, seek/pausa/retomada/stop ok, mapa vfm restaurado.
-Falta: MPEG-2/MPEG-4/VC-1 (precisam de vmpeg12/vmpeg4/vvc1 no amvdecw).
+MPEG-2 (720p, TS) e MPEG-4 Part 2 (Xvid/AVI): tocando ~24 fps (amvdecw com
+vmpeg12/vmpeg4/vvc1, amports-s805 501a0fe). VC-1: decoder carregado, sem amostra testada.
 Obs.: reabrir o mesmo URL HTTP na mesma sessão falha também no Kodi original
 do Debian (não é do AMLCodec).
