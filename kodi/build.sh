@@ -19,12 +19,30 @@ mkdir -p /b && cd /b
 apt-get source -q "kodi=$VER"
 cd kodi-*/
 
-# arquivos novos (copias intocadas do Kodi 18.9 + adaptacoes) e patches
-if [ -d $R/kodi/aml ]; then cp -a $R/kodi/aml/. ./; fi
-for p in $R/kodi/patches/*.patch; do
+# 1) arquivos intocados do CoreELEC (kodi/ce) e compat novos (kodi/compat)
+cp -a $R/kodi/ce/xbmc/. xbmc/
+cp -a $R/kodi/compat/xbmc/. xbmc/
+# 2) adaptacoes desses arquivos ao S805 e 3) ganchos no Kodi do Debian
+for p in $R/kodi/ce-patches/*.patch $R/kodi/patches/*.patch; do
   [ -f "$p" ] || continue
   echo "== $p"; patch -p1 --no-backup-if-mismatch < "$p"
 done
+
+if [ "${MODO:-deb}" = check ]; then
+  # so configura e compila os objetos do AML (iteracao rapida)
+  export DEB_BUILD_OPTIONS="nocheck"
+  debian/rules override_dh_auto_configure > /tmp/conf.log 2>&1 || { tail -n 80 /tmp/conf.log; exit 1; }
+  B=$(ls -d obj-*)
+  rc=0
+  for o in AMLCodec DVDVideoCodecAmlogic RendererAML AMLUtils ScreenshotAML WinSystemGbmGLESContext; do
+    mk=$(cd $B && grep -rl --include=build.make "/$o.cpp.o:" . | head -1)
+    t=$(cd $B && grep -o "^[^ ]*/$o.cpp.o:" "$mk" | head -1 | tr -d :)
+    echo "=== $o ($mk $t)"
+    make -C $B -f "$mk" "$t" > /tmp/$o.log 2>&1 && echo OK || { rc=1; grep -E "error|Error" /tmp/$o.log | head -n 60; }
+  done
+  mkdir -p $R/out && cp /tmp/*.log $R/out/ 2>/dev/null || true
+  exit $rc
+fi
 
 export PATH=/usr/lib/ccache:$PATH CCACHE_DIR=$R/.ccache CCACHE_MAXSIZE=3G
 ccache -z || true

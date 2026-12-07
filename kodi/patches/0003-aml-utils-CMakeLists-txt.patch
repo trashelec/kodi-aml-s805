@@ -1,0 +1,14 @@
+--- a/xbmc/utils/CMakeLists.txt
++++ b/xbmc/utils/CMakeLists.txt
+@@ -250,6 +250,11 @@
+   endif()
+ endif()
+ 
++if("gbm" IN_LIST CORE_PLATFORM_NAME_LC)
++  list(APPEND SOURCES AMLUtils.cpp ScreenshotAML.cpp)
++  list(APPEND HEADERS AMLUtils.h ScreenshotAML.h AMLCompatSettings.h)
++endif()
++
+ core_add_library(utils)
+ 
+ if(NOT CORE_SYSTEM_NAME STREQUAL windows AND NOT CORE_SYSTEM_NAME STREQUAL windowsstore)

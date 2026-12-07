@@ -1,0 +1,21 @@
+--- a/xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp
++++ b/xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp
+@@ -14,6 +14,8 @@
+ #include "cores/RetroPlayer/rendering/VideoRenderers/RPRendererOpenGLES.h"
+ #include "cores/VideoPlayer/DVDCodecs/DVDFactoryCodec.h"
+ #include "cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.h"
++#include "cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecAmlogic.h"
++#include "cores/VideoPlayer/VideoRenderers/HwDecRender/RendererAML.h"
+ #include "cores/VideoPlayer/Process/gbm/ProcessInfoGBM.h"
+ #include "cores/VideoPlayer/VideoRenderers/HwDecRender/RendererDRMPRIME.h"
+ #include "cores/VideoPlayer/VideoRenderers/HwDecRender/RendererDRMPRIMEGLES.h"
+@@ -78,6 +80,9 @@
+   CRendererDRMPRIMEGLES::Register();
+   CRendererDRMPRIME::Register();
+   CDVDVideoCodecDRMPRIME::Register();
++  // S805: amcodec (/dev/amstream -> VD1), por baixo da GUI
++  CDVDVideoCodecAmlogic::Register();
++  CRendererAML::Register();
+   VIDEOPLAYER::CProcessInfoGBM::Register();
+ 
+   CScreenshotSurfaceGLES::Register();

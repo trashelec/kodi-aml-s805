@@ -1,0 +1,98 @@
+--- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecAmlogic.cpp
++++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecAmlogic.cpp
+@@ -11,6 +11,7 @@
+ #include "DVDCodecs/DVDFactoryCodec.h"
+ #include "utils/MemUtils.h"
+ #include "DVDVideoCodecAmlogic.h"
++#include "utils/AMLCompatSettings.h"
+ #include "cores/VideoPlayer/Interface/TimingConstants.h"
+ #include "DVDStreamInfo.h"
+ #include "AMLCodec.h"
+@@ -94,7 +95,7 @@
+ 
+ bool CDVDVideoCodecAmlogic::Open(CDVDStreamInfo &hints, CDVDCodecOptions &options)
+ {
+-  if (!CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(CSettings::SETTING_VIDEOPLAYER_USEAMCODEC))
++  if (!aml_compat::SETTING_VIDEOPLAYER_USEAMCODEC)
+     return false;
+   if ((hints.stills && hints.fpsrate == 0) || hints.width == 0)
+     return false;
+@@ -116,7 +117,7 @@
+       break;
+     case AV_CODEC_ID_MPEG1VIDEO:
+     case AV_CODEC_ID_MPEG2VIDEO:
+-      if (m_hints.width <= CServiceBroker::GetSettingsComponent()->GetSettings()->GetInt(CSettings::SETTING_VIDEOPLAYER_USEAMCODECMPEG2))
++      if (m_hints.width <= aml_compat::SETTING_VIDEOPLAYER_USEAMCODECMPEG2)
+         goto FAIL;
+ 
+       switch(m_hints.profile)
+@@ -141,9 +142,9 @@
+       m_pFormatName = "am-mpeg2";
+       break;
+     case AV_CODEC_ID_H264:
+-      if (m_hints.width <= CServiceBroker::GetSettingsComponent()->GetSettings()->GetInt(CSettings::SETTING_VIDEOPLAYER_USEAMCODECH264))
+-      {
+-        CLog::Log(LOGDEBUG, "CDVDVideoCodecAmlogic::h264 size check failed {:d}",CServiceBroker::GetSettingsComponent()->GetSettings()->GetInt(CSettings::SETTING_VIDEOPLAYER_USEAMCODECH264));
++      if (m_hints.width <= aml_compat::SETTING_VIDEOPLAYER_USEAMCODECH264)
++      {
++        CLog::Log(LOGDEBUG, "CDVDVideoCodecAmlogic::h264 size check failed {:d}",aml_compat::SETTING_VIDEOPLAYER_USEAMCODECH264);
+         goto FAIL;
+       }
+       switch(hints.profile)
+@@ -209,7 +210,7 @@
+     case AV_CODEC_ID_MPEG4:
+     case AV_CODEC_ID_MSMPEG4V2:
+     case AV_CODEC_ID_MSMPEG4V3:
+-      if (m_hints.width <= CServiceBroker::GetSettingsComponent()->GetSettings()->GetInt(CSettings::SETTING_VIDEOPLAYER_USEAMCODECMPEG4))
++      if (m_hints.width <= aml_compat::SETTING_VIDEOPLAYER_USEAMCODECMPEG4)
+         goto FAIL;
+       m_pFormatName = "am-mpeg4";
+       break;
+@@ -232,22 +233,18 @@
+       goto FAIL;
+     case AV_CODEC_ID_VC1:
+     case AV_CODEC_ID_WMV3:
+-      if (m_hints.width <= CServiceBroker::GetSettingsComponent()->GetSettings()->GetInt(
+-        CSettings::SETTING_VIDEOPLAYER_USEAMCODECVC1))
+-      {
+-        if (CServiceBroker::GetSettingsComponent()->GetSettings()->GetInt(
+-          CSettings::SETTING_VIDEOPLAYER_USEAMCODECVC1) != 9998)
++      if (m_hints.width <= aml_compat::SETTING_VIDEOPLAYER_USEAMCODECVC1)
++      {
++        if (aml_compat::SETTING_VIDEOPLAYER_USEAMCODECVC1 != 9998)
+         {
+           CLog::Log(LOGDEBUG, "CDVDVideoCodecAmlogic::vc1 {:d} disabled by user",
+-            CServiceBroker::GetSettingsComponent()->GetSettings()->GetInt(
+-            CSettings::SETTING_VIDEOPLAYER_USEAMCODECVC1));
++            aml_compat::SETTING_VIDEOPLAYER_USEAMCODECVC1);
+           goto FAIL;
+         }
+         else if (m_hints.fpsrate <= 24000)
+         {
+           CLog::Log(LOGDEBUG, "CDVDVideoCodecAmlogic::vc1 {:d} disabled by user",
+-            CServiceBroker::GetSettingsComponent()->GetSettings()->GetInt(
+-            CSettings::SETTING_VIDEOPLAYER_USEAMCODECVC1));
++            aml_compat::SETTING_VIDEOPLAYER_USEAMCODECVC1);
+           goto FAIL;
+         }
+       }
+@@ -312,15 +309,12 @@
+       {
+         if (aml_support_dolby_vision())
+         {
+-          bool user_dv_disable = CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(
+-              CSettings::SETTING_COREELEC_AMLOGIC_DV_DISABLE);
+-
+-          if (!user_dv_disable && CServiceBroker::GetSettingsComponent()->GetSettings()->GetInt(
+-                  CSettings::SETTING_COREELEC_AMLOGIC_DV_LED) == AML_DV_TV_LED)
++          bool user_dv_disable = aml_compat::SETTING_COREELEC_AMLOGIC_DV_DISABLE;
++
++          if (!user_dv_disable && aml_compat::SETTING_COREELEC_AMLOGIC_DV_LED == AML_DV_TV_LED)
+           {
+             m_bitstream->SetDoviZeroLevel5(
+-                CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(
+-                    CSettings::SETTING_COREELEC_AMLOGIC_DOVIZEROLEVEL5));
++                aml_compat::SETTING_COREELEC_AMLOGIC_DOVIZEROLEVEL5);
+           }
+         }
+       }

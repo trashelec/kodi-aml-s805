@@ -1,0 +1,12 @@
+--- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/CMakeLists.txt
++++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/CMakeLists.txt
+@@ -46,4 +46,9 @@
+   list(APPEND HEADERS DVDVideoCodecStarfish.h)
+ endif()
+ 
++if("gbm" IN_LIST CORE_PLATFORM_NAME_LC)
++  list(APPEND SOURCES AMLCodec.cpp DVDVideoCodecAmlogic.cpp)
++  list(APPEND HEADERS AMLCodec.h DVDVideoCodecAmlogic.h)
++endif()
++
+ core_add_library(dvdvideocodecs)

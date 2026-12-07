@@ -1,8 +1,6 @@
 name: kodi (armhf nativo, trixie)
 
 on:
-  push:
-    paths: [".github/workflows/kodi.yml", "kodi/**"]
   workflow_dispatch:
 
 permissions:

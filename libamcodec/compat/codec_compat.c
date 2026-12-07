@@ -3,6 +3,7 @@
  * 2017) sobre a libamcodec 2015 e o amports 3.10 do S805.
  */
 #include <string.h>
+#include <sys/ioctl.h>
 #include <codec.h>
 #include "codec_h_ctrl.h"
 

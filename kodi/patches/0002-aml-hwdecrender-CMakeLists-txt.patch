@@ -1,0 +1,13 @@
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/CMakeLists.txt
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/CMakeLists.txt
+@@ -72,5 +72,10 @@
+ # we might want to build on linux systems
+ # with ENABLE_VDPAU=OFF and ENABLE_VAAPI=OFF
+ if(SOURCES)
++  if("gbm" IN_LIST CORE_PLATFORM_NAME_LC)
++    list(APPEND SOURCES RendererAML.cpp)
++    list(APPEND HEADERS RendererAML.h)
++  endif()
++
+   core_add_library(videorenderers_hwdec)
+ endif()

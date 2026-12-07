@@ -1,0 +1,28 @@
+--- a/xbmc/utils/AMLUtils.cpp
++++ b/xbmc/utils/AMLUtils.cpp
+@@ -15,6 +15,7 @@
+ #include <regex>
+ 
+ #include "AMLUtils.h"
++#include "utils/AMLCompatSettings.h"
+ #include "utils/log.h"
+ #include "utils/StringUtils.h"
+ #include "windowing/GraphicContext.h"
+@@ -234,7 +235,7 @@
+ bool aml_dolby_vision_enabled()
+ {
+   static int dv_enabled = -1;
+-  bool dv_user_enabled(!CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(CSettings::SETTING_COREELEC_AMLOGIC_DV_DISABLE));
++  bool dv_user_enabled(!aml_compat::SETTING_COREELEC_AMLOGIC_DV_DISABLE);
+ 
+   if (dv_enabled == -1)
+     dv_enabled = (!!aml_support_dolby_vision() && !!aml_display_support_dv());
+@@ -381,7 +382,7 @@
+   if(!mode)
+     return false;
+ 
+-  const bool nativeGui = CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(CSettings::SETTING_COREELEC_AMLOGIC_DISABLEGUISCALING);
++  const bool nativeGui = aml_compat::SETTING_COREELEC_AMLOGIC_DISABLEGUISCALING;
+   std::string fromMode = mode;
+   StringUtils::Trim(fromMode);
+   // strips, for example, 720p* to 720p

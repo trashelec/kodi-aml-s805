@@ -1,0 +1,137 @@
+--- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/AMLCodec.cpp
++++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/AMLCodec.cpp
+@@ -8,6 +8,7 @@
+ 
+ 
+ #include "AMLCodec.h"
++#include "utils/AMLCompatSettings.h"
+ #include "DynamicDll.h"
+ 
+ #include "cores/VideoPlayer/Interface/TimingConstants.h"
+@@ -42,8 +43,6 @@
+ #include <sys/poll.h>
+ #include <chrono>
+ #include <thread>
+-#include "aom_integer.h"
+-#include "obu_util.h"
+ 
+ namespace
+ {
+@@ -218,9 +217,6 @@
+     p_out->am_sysinfo.ratio   = p_in->ratio;
+     p_out->am_sysinfo.ratio64 = p_in->ratio64;
+     p_out->am_sysinfo.param   = p_in->param;
+-    p_out->dec_mode           = p_in->dec_mode;
+-    p_out->video_path         = p_in->video_path;
+-    p_out->dv_enable          = p_in->dv_enable;
+   }
+ };
+ 
+@@ -947,6 +943,7 @@
+   return PLAYER_SUCCESS;
+ }
+ 
++#ifdef HAS_AML_AV1
+ char obu_type_name[16][32] = {
+   "UNKNOWN",
+   "OBU_SEQUENCE_HEADER",
+@@ -1216,6 +1213,9 @@
+ 
+   return PLAYER_SUCCESS;
+ }
++#else
++static int av1_add_frame_dec_info(am_private_t *) { return PLAYER_SUCCESS; }
++#endif
+ 
+ int vp9_update_frame_header(am_packet_t *pkt)
+ {
+@@ -1782,10 +1782,10 @@
+     else if (para->video_format == VFORMAT_VP9) {
+       vp9_update_frame_header(pkt);
+     }
+-    else if (para->vcodec.dec_mode == STREAM_TYPE_FRAME && para->video_format == VFORMAT_AV1) {
++    else if (para->gcodec.dec_mode == STREAM_TYPE_FRAME && para->video_format == VFORMAT_AV1) {
+       av1_add_frame_dec_info(para);
+     }
+-    else if (para->vcodec.dec_mode == STREAM_TYPE_FRAME && para->video_format == VFORMAT_MPEG12)
++    else if (para->gcodec.dec_mode == STREAM_TYPE_FRAME && para->video_format == VFORMAT_MPEG12)
+       mpeg12_add_frame_dec_info(para);
+ 
+   }
+@@ -2010,12 +2010,12 @@
+   am_private->gcodec.ratio       = am_private->video_ratio;
+   am_private->gcodec.ratio64     = am_private->video_ratio64;
+   am_private->gcodec.param       = NULL;
+-  am_private->gcodec.dec_mode    = STREAM_TYPE_FRAME;
++  am_private->gcodec.dec_mode    = STREAM_TYPE_SINGLE;
+   am_private->gcodec.video_path  = FRAME_BASE_PATH_AMLVIDEO_AMVIDEO;
+ 
+   // enable Dolby Vision driver when 'dovi.ko' is available
+   bool device_support_dv(aml_support_dolby_vision());
+-  bool user_dv_disable(CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(CSettings::SETTING_COREELEC_AMLOGIC_DV_DISABLE));
++  bool user_dv_disable(aml_compat::SETTING_COREELEC_AMLOGIC_DV_DISABLE);
+   bool dv_enable(device_support_dv && !user_dv_disable &&
+     hints.hdrType == StreamHdrType::HDR_TYPE_DOLBYVISION && (aml_display_support_dv() || hints.dovi.dv_profile == 5));
+   CLog::Log(LOGINFO, "CAMLCodec::OpenDecoder Amlogic device {} support DV, DV is {} by user, display {} support DV, DV system is {}",
+@@ -2031,7 +2031,7 @@
+     CSysfsPath dolby_vision_ll_policy{"/sys/module/amdolby_vision/parameters/dolby_vision_ll_policy"};
+     if (dolby_vision_flags.Exists() && dolby_vision_ll_policy.Exists())
+     {
+-      if (CServiceBroker::GetSettingsComponent()->GetSettings()->GetInt(CSettings::SETTING_COREELEC_AMLOGIC_DV_LED) == AML_DV_PLAYER_LED)
++      if (aml_compat::SETTING_COREELEC_AMLOGIC_DV_LED == AML_DV_PLAYER_LED)
+       {
+         dolby_vision_flags.Set(dolby_vision_flags.Get<unsigned int>().value() | FLAG_FORCE_DV_LL);
+         dolby_vision_ll_policy.Set(DOLBY_VISION_LL_YUV422);
+@@ -2157,17 +2157,12 @@
+   // translate from generic to firmware version dependent
+   m_dll->codec_init_para(&am_private->gcodec, &am_private->vcodec);
+ 
+-  std::string config_data = GetHDRStaticMetadata();
+-  if (!config_data.empty())
+-  {
+-    am_private->vcodec.config_len = static_cast<int>(config_data.size());
+-    am_private->vcodec.config = (char*)malloc(config_data.size() + 1);
+-    config_data.copy(am_private->vcodec.config, config_data.size());
+-    am_private->vcodec.config[am_private->vcodec.config_len] = '\0';
+-  }
+-
+-  if (am_private->vcodec.dec_mode == STREAM_TYPE_SINGLE)
+-    SetVfmMap("default", "decoder ppmgr amlvideo deinterlace amvideo");
++  // S805: sem HDR (o codec_para_t de 2015 nao tem config/config_len)
++
++  if (am_private->gcodec.dec_mode == STREAM_TYPE_SINGLE)
++    SetVfmMap("default", "decoder amlvideo amvideo"); // S805: sem ppmgr nem di
++  // S805: amlvideo devolve indice + PTS no DQBUF (como no Kodi 18 do LibreELEC-AML)
++  CSysfsPath("/sys/module/amvdecw/parameters/freerun_mode", 3);
+ 
+   int ret = m_dll->codec_init(&am_private->vcodec);
+   if (ret != CODEC_ERROR_NONE)
+@@ -2322,8 +2317,6 @@
+ 
+   am_packet_release(&am_private->am_pkt);
+   am_private->extradata = {};
+-  if (am_private->vcodec.config)
+-    free(am_private->vcodec.config);
+   // return tsync to default so external apps work
+   CSysfsPath("/sys/class/tsync/enable", 1);
+   // disable Dolby Vision driver
+@@ -2353,7 +2346,7 @@
+ {
+   m_amlVideoFile.reset();
+ 
+-  if (am_private->vcodec.dec_mode == STREAM_TYPE_SINGLE)
++  if (am_private->gcodec.dec_mode == STREAM_TYPE_SINGLE)
+     SetVfmMap("default", m_defaultVfmMap);
+ 
+   m_amlVideoFile = NULL;
+@@ -2635,8 +2628,8 @@
+   {
+     m_last_pts = m_cur_pts;
+ 
+-    m_cur_pts =  static_cast<uint64_t>(static_cast<uint32_t>(vbuf.timestamp.tv_sec)) << 32;
+-    m_cur_pts += static_cast<uint32_t>(vbuf.timestamp.tv_usec);
++    // S805 (3.10): PTS de 32 bits em 90 kHz no tv_usec
++    m_cur_pts = static_cast<uint64_t>(static_cast<uint32_t>(vbuf.timestamp.tv_usec)) * DVD_TIME_BASE / PTS_FREQ;
+ 
+     CLog::Log(LOGDEBUG, LOGAVTIMING, "CAMLCodec::DequeueBuffer: pts:{:.3f} idx:{:d}",
+   			static_cast<double>(m_cur_pts) /  DVD_TIME_BASE, vbuf.index);
