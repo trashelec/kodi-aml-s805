@@ -1,0 +1,12 @@
+#!/bin/sh
+# tvbox-s805-kodi postrm: give Debian's kodi.bin back.
+set -e
+BIN=/usr/lib/arm-linux-gnueabihf/kodi/kodi.bin
+case "$1" in
+remove|purge|abort-install|abort-upgrade)
+	dpkg-divert --package tvbox-s805-kodi --remove --rename --divert "$BIN.debian" "$BIN"
+	ldconfig
+	systemctl daemon-reload 2>/dev/null || true
+	;;
+esac
+exit 0

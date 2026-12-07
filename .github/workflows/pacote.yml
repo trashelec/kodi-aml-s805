@@ -1,0 +1,73 @@
+name: tvbox-s805-kodi (installable .deb)
+
+# Packs the AMLCodec kodi.bin (last good kodi.yml run) and libamcodec (last good
+# libamcodec.yml run) as tvbox-s805-kodi: it sits on top of Debian's own Kodi
+# (same version, untouched) and swaps only kodi.bin, through dpkg-divert.
+on:
+  workflow_dispatch:
+    inputs:
+      kodi_run:
+        description: "kodi.yml run id (empty: last successful)"
+        required: false
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  KODI_DEBIAN: "2:21.2+dfsg-4"
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch kodi.bin and libamcodec
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -x
+          R=${{ github.repository }}
+          K=${{ inputs.kodi_run }}
+          [ -n "$K" ] || K=$(gh run list -R $R --workflow kodi.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          L=$(gh run list -R $R --workflow libamcodec.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          gh run download $K -R $R -n kodi-armhf -D kodi
+          gh run download $L -R $R -n libamcodec-armhf -D amc
+          dpkg-deb -x kodi/kodi-bin_*_armhf.deb kbin
+          echo "KODI_RUN=$K" >> $GITHUB_ENV
+          echo "AMC_RUN=$L" >> $GITHUB_ENV
+          echo "KBIN_VER=$(dpkg-deb -f kodi/kodi-bin_*_armhf.deb Version)" >> $GITHUB_ENV
+          ls -la kbin/usr/lib/arm-linux-gnueabihf/kodi/kodi.bin; find amc -name 'libamcodec.so*'
+      - name: Package
+        run: |
+          set -x
+          P=pkg
+          V="21.2+aml1~k${KODI_RUN}"
+          mkdir -p $P/DEBIAN $P/usr/lib/arm-linux-gnueabihf/kodi $P/usr/lib/arm-linux-gnueabihf/aml \
+            $P/etc/ld.so.conf.d $P/usr/lib/tvbox-s805-kodi $P/usr/lib/systemd/system
+          install -m 0755 kbin/usr/lib/arm-linux-gnueabihf/kodi/kodi.bin $P/usr/lib/arm-linux-gnueabihf/kodi/kodi.bin
+          cp -a amc/usr/lib/libamcodec.so* $P/usr/lib/arm-linux-gnueabihf/aml/
+          echo /usr/lib/arm-linux-gnueabihf/aml > $P/etc/ld.so.conf.d/tvbox-s805-kodi.conf
+          install -m 0755 s805/pkg/aml-kodi-sysfs.sh $P/usr/lib/tvbox-s805-kodi/
+          install -m 0644 s805/pkg/aml-kodi-sysfs.service $P/usr/lib/systemd/system/
+          for s in preinst postinst prerm postrm; do install -m 0755 s805/pkg/$s $P/DEBIAN/$s; done
+          cat > $P/DEBIAN/control <<EOF
+          Package: tvbox-s805-kodi
+          Version: $V
+          Architecture: armhf
+          Maintainer: tvbox-wrapfirst
+          Depends: kodi (= ${KODI_DEBIAN}), kodi-bin (= ${KODI_DEBIAN}), tvbox-s805-drivers
+          Description: Kodi with the Amlogic decoder (AMLCodec) for the S805 (MXQ)
+           Debian's Kodi ${KODI_DEBIAN}, untouched, with only kodi.bin replaced (dpkg-divert)
+           by a build of the same source plus CoreELEC's AMLCodec adapted to the S805
+           (${KBIN_VER}), libamcodec (LibreELEC-AML) and the sysfs permissions it needs.
+           Hardware video through amvdecw (tvbox-s805-drivers): H.264, MPEG-2, MPEG-4.
+          EOF
+          sed -i 's/^          //' $P/DEBIAN/control
+          dpkg-deb --root-owner-group -b $P tvbox-s805-kodi_${V}_armhf.deb
+          dpkg-deb -I tvbox-s805-kodi_*.deb
+          dpkg-deb -c tvbox-s805-kodi_*.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tvbox-s805-kodi
+          path: tvbox-s805-kodi_*.deb

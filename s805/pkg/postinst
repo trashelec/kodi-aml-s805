@@ -1,0 +1,11 @@
+#!/bin/sh
+# tvbox-s805-kodi postinst: libamcodec in the loader path, sysfs permissions at boot.
+set -e
+[ "$1" = configure ] || exit 0
+ldconfig
+systemctl daemon-reload 2>/dev/null || true
+systemctl enable aml-kodi-sysfs.service 2>/dev/null || true
+systemctl start aml-kodi-sysfs.service 2>/dev/null || true
+echo "tvbox-s805-kodi: Kodi with the Amlogic decoder (AMLCodec) installed."
+echo "  Kodi must run as a user in the 'video' group (usermod -aG video <user>)."
+exit 0

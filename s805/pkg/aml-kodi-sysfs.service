@@ -1,0 +1,13 @@
+[Unit]
+Description=amports/vfm sysfs permissions for Kodi (AMLCodec)
+After=systemd-modules-load.service systemd-udev-settle.service
+
+[Service]
+Type=oneshot
+# amvdecw may load later: wait up to 2 min for its sysfs
+ExecStartPre=/bin/sh -c 'for i in $(seq 1 120); do [ -e /sys/module/amvdecw/parameters/player ] && [ -e /sys/class/vfm/map ] && exit 0; sleep 1; done; exit 0'
+ExecStart=/usr/lib/tvbox-s805-kodi/aml-kodi-sysfs.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
