@@ -1,0 +1,37 @@
+Some display controllers (Amlogic Meson8b/S805 on mainline 7.3) offer no
+XRGB format on any plane, only ARGB8888. Kodi then finds no GUI plane and
+dereferences a null m_gui_plane in FindPlanes(). Accept an ARGB8888-only
+plane as the GUI plane, and use ARGB8888 for it only in that case.
+
+--- a/xbmc/windowing/gbm/drm/DRMUtils.cpp
++++ b/xbmc/windowing/gbm/drm/DRMUtils.cpp
+@@ -208,7 +208,8 @@
+             return (plane->GetPlaneId() != videoPlaneId &&
+                     (videoPlaneId == 0 || plane->SupportsFormat(DRM_FORMAT_ARGB8888)) &&
+                     (plane->SupportsFormat(DRM_FORMAT_XRGB2101010) ||
+-                     plane->SupportsFormat(DRM_FORMAT_XRGB8888)));
++                     plane->SupportsFormat(DRM_FORMAT_XRGB8888) ||
++                     plane->SupportsFormat(DRM_FORMAT_ARGB8888)));
+           }
+           return false;
+         });
+@@ -245,12 +246,18 @@
+     CLog::Log(LOGDEBUG, "CDRMUtils::{} - using 10bit gui plane {}", __FUNCTION__,
+               m_gui_plane->GetPlaneId());
+   }
+-  else
++  else if (m_gui_plane->SupportsFormat(DRM_FORMAT_XRGB8888))
+   {
+     m_gui_plane->SetFormat(DRM_FORMAT_XRGB8888);
+     CLog::Log(LOGDEBUG, "CDRMUtils::{} - using gui plane {}", __FUNCTION__,
+               m_gui_plane->GetPlaneId());
+   }
++  else
++  {
++    m_gui_plane->SetFormat(DRM_FORMAT_ARGB8888);
++    CLog::Log(LOGDEBUG, "CDRMUtils::{} - using ARGB8888 gui plane {}", __FUNCTION__,
++              m_gui_plane->GetPlaneId());
++  }
+ 
+   return true;
+ }
