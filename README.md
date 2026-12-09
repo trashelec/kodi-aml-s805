@@ -43,6 +43,12 @@ GitHub Actions (nada é compilado localmente):
 - `kodi.bin` do `kodi-bin_*+aml1` (o original fica em `kodi.bin.debian`);
 - `s805/aml-kodi-sysfs.{sh,service}` em `/usr/local/sbin` e `/etc/systemd/system`.
 
+Pacote `tvbox-s805-kodi` (`pacote.yml`): tudo isso mais o `kodi.service` (Kodi
+sobe no HDMI no boot como usuário de sistema `kodi`, como no LibreELEC), regra
+do polkit para desligar/reiniciar pelo menu e as fontes do skin como dependência.
+`0006`: os `glBlendFunc` que sobraram no GLES misturam o alpha como cor; com o
+plano só ARGB do S805 (0005) isso dava contorno preto na GUI, legenda e vídeo.
+
 ## Estado (07/12/2026)
 
 H.264 (1080p 23,976): toca, ~24 fps no amvideo, kodi.bin ~33% de um núcleo,

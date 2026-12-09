@@ -1,11 +1,20 @@
 #!/bin/sh
-# tvbox-s805-kodi postinst: libamcodec in the loader path, sysfs permissions at boot.
+# tvbox-s805-kodi postinst: libamcodec in the loader path, sysfs permissions at
+# boot, and Kodi started at boot as the system user "kodi" (as on LibreELEC).
 set -e
 [ "$1" = configure ] || exit 0
 ldconfig
+if ! getent passwd kodi >/dev/null; then
+	adduser --system --group --home /var/lib/kodi --shell /usr/sbin/nologin \
+		--gecos "Kodi media center" kodi >/dev/null
+fi
+for g in video audio input render; do
+	getent group "$g" >/dev/null && adduser kodi "$g" >/dev/null 2>&1 || true
+done
+install -d -o kodi -g kodi /var/lib/kodi
 systemctl daemon-reload 2>/dev/null || true
-systemctl enable aml-kodi-sysfs.service 2>/dev/null || true
+systemctl enable aml-kodi-sysfs.service kodi.service 2>/dev/null || true
 systemctl start aml-kodi-sysfs.service 2>/dev/null || true
-echo "tvbox-s805-kodi: Kodi with the Amlogic decoder (AMLCodec) installed."
-echo "  Kodi must run as a user in the 'video' group (usermod -aG video <user>)."
+echo "tvbox-s805-kodi: Kodi with the Amlogic decoder (AMLCodec) installed;"
+echo "  it starts on the HDMI screen at boot (kodi.service, user kodi)."
 exit 0

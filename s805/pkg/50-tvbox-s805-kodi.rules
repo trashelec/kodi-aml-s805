@@ -1,0 +1,10 @@
+// tvbox-s805-kodi: Kodi runs as the system user "kodi" without a login
+// session; let it power off, reboot and suspend the box from its own menu.
+polkit.addRule(function(action, subject) {
+	if (subject.user == "kodi" &&
+	    (action.id.indexOf("org.freedesktop.login1.power-off") == 0 ||
+	     action.id.indexOf("org.freedesktop.login1.reboot") == 0 ||
+	     action.id.indexOf("org.freedesktop.login1.suspend") == 0)) {
+		return polkit.Result.YES;
+	}
+});

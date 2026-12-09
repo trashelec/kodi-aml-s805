@@ -1,5 +1,5 @@
 #!/bin/sh
 set -e
 [ "$1" = remove ] || exit 0
-systemctl disable --now aml-kodi-sysfs.service 2>/dev/null || true
+systemctl disable --now kodi.service aml-kodi-sysfs.service 2>/dev/null || true
 exit 0

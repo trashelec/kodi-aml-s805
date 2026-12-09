@@ -1,0 +1,96 @@
+When the only GUI plane is ARGB8888 (Amlogic Meson8b/S805 on mainline 7.3,
+see 0005), the display uses the alpha Kodi leaves in its framebuffer. Most of
+the GUI (textures, fonts, overlays) already blends alpha with
+GL_ONE_MINUS_DST_ALPHA, GL_ONE, so it stays 1 over opaque pixels. The few
+places still using glBlendFunc(GL_SRC_ALPHA, ...) blend alpha like colour,
+which leaves alpha below 1 on every antialiased edge: the display mixes those
+pixels with its black background and the GUI, subtitles and the picture show
+dark outlines. Blend alpha the same way as the rest of the GUI. Colours are
+unchanged, and on XRGB planes alpha is ignored, so nothing else changes.
+
+--- a/xbmc/rendering/gles/RenderSystemGLES.cpp
++++ b/xbmc/rendering/gles/RenderSystemGLES.cpp
+@@ -143,7 +143,7 @@
+   glMatrixTexture->LoadIdentity();
+   glMatrixTexture.Load();
+ 
+-  glBlendFunc(GL_SRC_ALPHA, GL_ONE);
++  glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_DST_ALPHA, GL_ONE);
+   glEnable(GL_BLEND);          // Turn Blending On
+   glDisable(GL_DEPTH_TEST);
+ 
+--- a/xbmc/guilib/GUITextureGLES.cpp
++++ b/xbmc/guilib/GUITextureGLES.cpp
+@@ -243,7 +243,7 @@
+     texture->BindToUnit(0);
+   }
+ 
+-  glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
++  glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE_MINUS_DST_ALPHA, GL_ONE);
+   glEnable(GL_BLEND);          // Turn Blending On
+ 
+   VerifyGLState();
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/LinuxRendererGLES.cpp
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/LinuxRendererGLES.cpp
+@@ -466,7 +466,7 @@
+   if (alpha < 255)
+   {
+     glEnable(GL_BLEND);
+-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
++    glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE_MINUS_DST_ALPHA, GL_ONE);
+     if (m_pYUVProgShader)
+     {
+       m_pYUVProgShader->SetAlpha(alpha / 255.0f);
+--- a/xbmc/pictures/SlideShowPictureGLES.cpp
++++ b/xbmc/pictures/SlideShowPictureGLES.cpp
+@@ -28,7 +28,7 @@
+     pTexture->LoadToGPU();
+     pTexture->BindToUnit(0);
+ 
+-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
++    glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE_MINUS_DST_ALPHA, GL_ONE);
+     glEnable(GL_BLEND); // Turn Blending On
+ 
+     renderSystem->EnableGUIShader(ShaderMethodGLES::SM_TEXTURE);
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererDRMPRIMEGLES.cpp
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererDRMPRIMEGLES.cpp
+@@ -267,7 +267,7 @@
+   if (alpha < 255)
+   {
+     glEnable(GL_BLEND);
+-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
++    glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE_MINUS_DST_ALPHA, GL_ONE);
+   }
+   else
+   {
+--- a/xbmc/cores/RetroPlayer/rendering/VideoRenderers/RPRendererOpenGLES.cpp
++++ b/xbmc/cores/RetroPlayer/rendering/VideoRenderers/RPRendererOpenGLES.cpp
+@@ -73,7 +73,7 @@
+   if (alpha < 255)
+   {
+     glEnable(GL_BLEND);
+-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
++    glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE_MINUS_DST_ALPHA, GL_ONE);
+   }
+   else
+   {
+--- a/xbmc/cores/RetroPlayer/rendering/VideoRenderers/RPRendererGuiTexture.cpp
++++ b/xbmc/cores/RetroPlayer/rendering/VideoRenderers/RPRendererGuiTexture.cpp
+@@ -140,7 +140,7 @@
+ #elif defined(HAS_GL)
+ 
+   renderBuffer->BindToUnit(0);
+-  glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
++  glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE_MINUS_DST_ALPHA, GL_ONE);
+   glEnable(GL_BLEND);
+ 
+   m_context.EnableGUIShader(GL_SHADER_METHOD::TEXTURE);
+@@ -233,7 +233,7 @@
+ 
+   renderBuffer->BindToUnit(0);
+ 
+-  glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
++  glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE_MINUS_DST_ALPHA, GL_ONE);
+   glEnable(GL_BLEND); // Turn blending On
+ 
+   m_context.EnableGUIShader(GL_SHADER_METHOD::TEXTURE);

@@ -50,18 +50,26 @@ jobs:
           echo /usr/lib/arm-linux-gnueabihf/aml > $P/etc/ld.so.conf.d/tvbox-s805-kodi.conf
           install -m 0755 s805/pkg/aml-kodi-sysfs.sh $P/usr/lib/tvbox-s805-kodi/
           install -m 0644 s805/pkg/aml-kodi-sysfs.service $P/usr/lib/systemd/system/
+          install -m 0644 s805/pkg/kodi.service $P/usr/lib/systemd/system/
+          install -D -m 0644 s805/pkg/50-tvbox-s805-kodi.rules $P/usr/share/polkit-1/rules.d/50-tvbox-s805-kodi.rules
+          # kodi-data links the skin's Roboto-Thin to roboto/unhinted/, trixie's
+          # fonts-roboto-unhinted keeps it one level down (RobotoTTF/)
+          mkdir -p $P/usr/share/fonts/truetype/roboto/unhinted
+          ln -s RobotoTTF/Roboto-Thin.ttf $P/usr/share/fonts/truetype/roboto/unhinted/Roboto-Thin.ttf
           for s in preinst postinst prerm postrm; do install -m 0755 s805/pkg/$s $P/DEBIAN/$s; done
           cat > $P/DEBIAN/control <<EOF
           Package: tvbox-s805-kodi
           Version: $V
           Architecture: armhf
           Maintainer: tvbox-wrapfirst
-          Depends: kodi (= ${KODI_DEBIAN}), kodi-bin (= ${KODI_DEBIAN}), tvbox-s805-drivers
+          Depends: kodi (= ${KODI_DEBIAN}), kodi-bin (= ${KODI_DEBIAN}), tvbox-s805-drivers, adduser,
+           fonts-noto-core, fonts-noto-mono, fonts-roboto-unhinted
           Description: Kodi with the Amlogic decoder (AMLCodec) for the S805 (MXQ)
            Debian's Kodi ${KODI_DEBIAN}, untouched, with only kodi.bin replaced (dpkg-divert)
            by a build of the same source plus CoreELEC's AMLCodec adapted to the S805
            (${KBIN_VER}), libamcodec (LibreELEC-AML) and the sysfs permissions it needs.
            Hardware video through amvdecw (tvbox-s805-drivers): H.264, MPEG-2, MPEG-4.
+           Starts on the HDMI screen at boot as the system user kodi (kodi.service).
           EOF
           sed -i 's/^          //' $P/DEBIAN/control
           dpkg-deb --root-owner-group -b $P tvbox-s805-kodi_${V}_armhf.deb

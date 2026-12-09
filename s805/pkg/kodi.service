@@ -1,0 +1,23 @@
+[Unit]
+Description=Kodi media center (S805, GBM + AMLCodec)
+# GPU, VPU and HDMI audio come up from the driver package; the sysfs unit
+# gives the video group what AMLCodec writes
+After=systemd-user-sessions.service network-online.target sound.target aml-kodi-sysfs.service tvbox-s805-gpu.service tvbox-s805-video.service
+Wants=network-online.target aml-kodi-sysfs.service
+# Kodi owns the HDMI screen, as on LibreELEC
+Conflicts=getty@tty1.service
+
+[Service]
+User=kodi
+Group=kodi
+SupplementaryGroups=video audio input render
+Environment=HOME=/var/lib/kodi
+WorkingDirectory=/var/lib/kodi
+ExecStart=/usr/bin/kodi --standalone --windowing=gbm --audio-backend=alsa
+# leaving Kodi from its menu brings it back, as on LibreELEC
+Restart=always
+RestartSec=2
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target
