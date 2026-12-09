@@ -2,6 +2,9 @@ Some display controllers (Amlogic Meson8b/S805 on mainline 7.3) offer no
 XRGB format on any plane, only ARGB8888. Kodi then finds no GUI plane and
 dereferences a null m_gui_plane in FindPlanes(). Accept an ARGB8888-only
 plane as the GUI plane, and use ARGB8888 for it only in that case.
+FlipPage() also switches the GUI plane to the format without alpha whenever
+no video layer is shown; such a plane refuses it (every page flip then fails
+with "Failed to get a new FBO" and the GUI freezes), so it keeps ARGB8888.
 
 --- a/xbmc/windowing/gbm/drm/DRMUtils.cpp
 +++ b/xbmc/windowing/gbm/drm/DRMUtils.cpp
@@ -35,3 +38,22 @@ plane as the GUI plane, and use ARGB8888 for it only in that case.
  
    return true;
  }
+--- a/xbmc/windowing/gbm/drm/DRMAtomic.cpp
++++ b/xbmc/windowing/gbm/drm/DRMAtomic.cpp
+@@ -180,10 +180,12 @@
+ 
+   if (rendered)
+   {
+-    if (videoLayer)
+-      m_gui_plane->SetFormat(CDRMUtils::FourCCWithAlpha(m_gui_plane->GetFormat()));
+-    else
+-      m_gui_plane->SetFormat(CDRMUtils::FourCCWithoutAlpha(m_gui_plane->GetFormat()));
++    uint32_t format = videoLayer ? CDRMUtils::FourCCWithAlpha(m_gui_plane->GetFormat())
++                                 : CDRMUtils::FourCCWithoutAlpha(m_gui_plane->GetFormat());
++    // an ARGB8888-only gui plane (see FindPlanes) keeps its alpha format
++    if (!m_gui_plane->SupportsFormat(format))
++      format = CDRMUtils::FourCCWithAlpha(m_gui_plane->GetFormat());
++    m_gui_plane->SetFormat(format);
+ 
+     drm_fb = CDRMUtils::DrmFbGetFromBo(bo);
+     if (!drm_fb)
