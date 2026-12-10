@@ -1,0 +1,232 @@
+diff -ru a/xbmc/cores/VideoPlayer/DVDSubtitles/DVDSubtitlesLibass.cpp b/xbmc/cores/VideoPlayer/DVDSubtitles/DVDSubtitlesLibass.cpp
+--- a/xbmc/cores/VideoPlayer/DVDSubtitles/DVDSubtitlesLibass.cpp	2026-12-09 21:36:00.786868521 -0300
++++ b/xbmc/cores/VideoPlayer/DVDSubtitles/DVDSubtitlesLibass.cpp	2026-12-09 21:36:26.516868511 -0300
+@@ -611,6 +611,35 @@
+   return m_track->events;
+ }
+ 
++uint64_t CDVDSubtitlesLibass::GetEventsSignature(double pts, bool& animated) const
++{
++  std::unique_lock<CCriticalSection> lock(m_section);
++  uint64_t sig = 1469598103934665603ULL; // FNV-1a
++  if (!m_track)
++    return sig;
++
++  const long long now = static_cast<long long>(DVD_TIME_TO_MSEC(pts));
++  for (int i = 0; i < m_track->n_events; i++)
++  {
++    const ASS_Event& ev = m_track->events[i];
++    if (now < ev.Start || now >= ev.Start + ev.Duration)
++      continue;
++    sig = (sig ^ static_cast<uint64_t>(i + 1)) * 1099511628211ULL;
++    if (ev.Text)
++    {
++      for (const char* tag : {"\\move", "\\fad", "\\t(", "\\k", "\\K", "\\org"})
++      {
++        if (strstr(ev.Text, tag))
++        {
++          animated = true;
++          break;
++        }
++      }
++    }
++  }
++  return sig;
++}
++
+ int CDVDSubtitlesLibass::GetNrOfEvents() const
+ {
+   std::unique_lock<CCriticalSection> lock(m_section);
+diff -ru a/xbmc/cores/VideoPlayer/DVDSubtitles/DVDSubtitlesLibass.h b/xbmc/cores/VideoPlayer/DVDSubtitles/DVDSubtitlesLibass.h
+--- a/xbmc/cores/VideoPlayer/DVDSubtitles/DVDSubtitlesLibass.h	2026-12-09 21:36:00.746868521 -0300
++++ b/xbmc/cores/VideoPlayer/DVDSubtitles/DVDSubtitlesLibass.h	2026-12-09 21:36:26.516868511 -0300
+@@ -54,6 +54,13 @@
+   int GetNrOfEvents() const;
+ 
+   /*!
++  \brief tvbox: identifies the events shown at pts, so the GUI layer is only
++  redrawn when the subtitle text changes.
++  \param animated set when an event shown uses ASS animation tags
++  */
++  uint64_t GetEventsSignature(double pts, bool& animated) const;
++
++  /*!
+   * \brief Decode Header of ASS/SSA, needed to properly decode
+   * demux packets with DecodeDemuxPkt
+   * \return True if success, false if error
+diff -ru a/xbmc/cores/VideoPlayer/VideoRenderers/OverlayRenderer.cpp b/xbmc/cores/VideoPlayer/VideoRenderers/OverlayRenderer.cpp
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/OverlayRenderer.cpp	2026-12-09 21:36:00.866868521 -0300
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/OverlayRenderer.cpp	2026-12-09 21:36:26.516868511 -0300
+@@ -246,6 +246,35 @@
+   o->Render(state);
+ }
+ 
++uint64_t CRenderer::GetSignature(int idx, bool& animated)
++{
++  std::unique_lock<CCriticalSection> lock(m_section);
++
++  if (m_isSettingsChanged)
++    animated = true;
++
++  uint64_t sig = 1469598103934665603ULL; // FNV-1a
++  auto mix = [&sig](uint64_t v) { sig = (sig ^ v) * 1099511628211ULL; };
++
++  for (const SElement& e : m_buffers[idx])
++  {
++    if (!e.overlay_dvd)
++      continue;
++
++    CDVDOverlay& o = *e.overlay_dvd;
++    // each image subtitle (PGS, DVD, ...) is a new overlay object
++    mix(reinterpret_cast<uintptr_t>(&o));
++    if (o.IsOverlayType(DVDOVERLAY_TYPE_TEXT) || o.IsOverlayType(DVDOVERLAY_TYPE_SSA))
++    {
++      // text: one overlay for the whole stream, the events on screen are what changes
++      auto handler = static_cast<CDVDOverlayLibass&>(o).GetLibassHandler();
++      if (handler)
++        mix(handler->GetEventsSignature(e.pts, animated));
++    }
++  }
++  return sig;
++}
++
+ bool CRenderer::HasOverlay(int idx)
+ {
+   bool hasOverlay = false;
+diff -ru a/xbmc/cores/VideoPlayer/VideoRenderers/OverlayRenderer.h b/xbmc/cores/VideoPlayer/VideoRenderers/OverlayRenderer.h
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/OverlayRenderer.h	2026-12-09 21:36:00.826868521 -0300
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/OverlayRenderer.h	2026-12-09 21:36:26.516868511 -0300
+@@ -115,6 +115,12 @@
+ 
+     void Release(int idx);
+     bool HasOverlay(int idx);
++
++    /*!
++     * \brief tvbox: changes whenever Render(idx) would draw something different
++     * \param animated set when the overlay changes on its own (redraw every frame)
++     */
++    uint64_t GetSignature(int idx, bool& animated);
+     void SetVideoRect(CRect &source, CRect &dest, CRect &view);
+     void SetStereoMode(const std::string &stereomode);
+ 
+diff -ru a/xbmc/cores/VideoPlayer/VideoRenderers/RenderManager.cpp b/xbmc/cores/VideoPlayer/VideoRenderers/RenderManager.cpp
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/RenderManager.cpp	2026-12-09 21:36:00.936868521 -0300
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/RenderManager.cpp	2026-12-09 21:36:52.596868501 -0300
+@@ -27,9 +27,14 @@
+ #include "windowing/GraphicContext.h"
+ #include "windowing/WinSystem.h"
+ 
++#include <cstring>
+ #include <memory>
+ #include <mutex>
+ 
++// tvbox: the last GUI frame drawn holds a subtitle that must stay on screen
++// (read by CDRMAtomic, which otherwise turns the GUI plane off between redraws)
++std::atomic<bool> g_tvboxGuiOverlayRetained{false};
++
+ using namespace std::chrono_literals;
+ 
+ void CRenderManager::CClockSync::Reset()
+@@ -722,6 +727,11 @@
+     m_overlays.SetVideoRect(src, dst, view);
+     m_overlays.Render(m_presentsource);
+ 
++    m_renderedOverlayAnimated = false;
++    m_renderedOverlaySig = OverlaySignature(m_renderedOverlayAnimated);
++    m_overlayRefresh.Set(1000ms);
++    g_tvboxGuiOverlayRetained = m_renderedOverlay;
++
+     if (m_renderDebug)
+     {
+       if (m_renderDebugVideo)
+@@ -783,6 +793,20 @@
+   }
+ }
+ 
++uint64_t CRenderManager::OverlaySignature(bool& animated)
++{
++  uint64_t sig = m_overlays.GetSignature(m_presentsource, animated);
++  CRect src, dst, view;
++  m_pRenderer->GetVideoRect(src, dst, view);
++  for (float v : {dst.x1, dst.y1, dst.x2, dst.y2, view.x2, view.y2})
++  {
++    uint32_t bits;
++    memcpy(&bits, &v, sizeof(bits));
++    sig = (sig ^ bits) * 1099511628211ULL;
++  }
++  return sig;
++}
++
+ bool CRenderManager::IsGuiLayer()
+ {
+   {
+@@ -791,10 +815,21 @@
+     if (!m_pRenderer)
+       return false;
+ 
+-    if ((m_pRenderer->IsGuiLayer() && IsPresenting()) ||
+-        m_renderedOverlay || m_overlays.HasOverlay(m_presentsource))
++    if (m_pRenderer->IsGuiLayer() && IsPresenting())
+       return true;
+ 
++    if (m_renderedOverlay || m_overlays.HasOverlay(m_presentsource))
++    {
++      // tvbox: with video on its own plane, the GUI frame that holds the
++      // subtitle stays on screen; redraw it only when the subtitle (or the
++      // video rectangle it is placed in) changes, and once a second anyway
++      bool animated = false;
++      const uint64_t sig = OverlaySignature(animated);
++      if (animated || m_renderedOverlayAnimated || sig != m_renderedOverlaySig ||
++          m_overlayRefresh.IsTimePast())
++        return true;
++    }
++
+     if (m_renderDebug && m_debugTimer.IsTimePast())
+       return true;
+   }
+diff -ru a/xbmc/cores/VideoPlayer/VideoRenderers/RenderManager.h b/xbmc/cores/VideoPlayer/VideoRenderers/RenderManager.h
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/RenderManager.h	2026-12-09 21:36:00.906868521 -0300
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/RenderManager.h	2026-12-09 21:36:26.516868511 -0300
+@@ -152,6 +152,11 @@
+   bool m_bTriggerUpdateResolution = false;
+   bool m_bRenderGUI = true;
+   bool m_renderedOverlay = false;
++  // tvbox: overlay drawn in the last GUI frame, to skip redraws of the same subtitle
++  uint64_t OverlaySignature(bool& animated);
++  uint64_t m_renderedOverlaySig = 0;
++  bool m_renderedOverlayAnimated = true;
++  XbmcThreads::EndTime<> m_overlayRefresh;
+   bool m_renderDebug = false;
+   bool m_renderDebugVideo = false;
+   XbmcThreads::EndTime<> m_debugTimer;
+diff -ru a/xbmc/windowing/gbm/drm/DRMAtomic.cpp b/xbmc/windowing/gbm/drm/DRMAtomic.cpp
+--- a/xbmc/windowing/gbm/drm/DRMAtomic.cpp	2026-12-09 21:36:00.986868521 -0300
++++ b/xbmc/windowing/gbm/drm/DRMAtomic.cpp	2026-12-09 21:36:26.516868511 -0300
+@@ -16,6 +16,7 @@
+ #include "settings/lib/Setting.h"
+ #include "utils/log.h"
+ 
++#include <atomic>
+ #include <errno.h>
+ #include <string.h>
+ 
+@@ -25,6 +26,9 @@
+ 
+ using namespace KODI::WINDOWING::GBM;
+ 
++// tvbox: set by CRenderManager while the last GUI frame holds a subtitle
++extern std::atomic<bool> g_tvboxGuiOverlayRetained;
++
+ namespace
+ {
+ 
+@@ -117,7 +121,8 @@
+       AddProperty(m_gui_plane, "IN_FENCE_FD", m_inFenceFd);
+     }
+   }
+-  else if (videoLayer && !CServiceBroker::GetGUI()->GetWindowManager().HasVisibleControls())
++  else if (videoLayer && !CServiceBroker::GetGUI()->GetWindowManager().HasVisibleControls() &&
++           !g_tvboxGuiOverlayRetained)
+   {
+     // disable gui plane when video layer is active and gui has no visible controls
+     AddProperty(m_gui_plane, "FB_ID", 0);
