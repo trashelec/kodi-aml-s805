@@ -3,6 +3,14 @@
 # boot, and Kodi started at boot as the system user "kodi" (as on LibreELEC).
 set -e
 [ "$1" = configure ] || exit 0
+# Estuary home screen without the "from Debian" logo, made from Debian's own
+# Home.xml (diverted to Home.xml.debian by preinst)
+H=/usr/share/kodi/addons/skin.estuary/xml/Home.xml
+if [ -f $H.debian ]; then
+	sed '/<texture>from-debian-logo.png<\/texture>/i\			          <visible>false</visible>' \
+		$H.debian > $H
+	grep -q '<visible>false</visible>' $H || echo "tvbox-s805-kodi: from-debian logo not found in Home.xml (left as is)"
+fi
 ldconfig
 if ! getent passwd kodi >/dev/null; then
 	adduser --system --group --home /var/lib/kodi --shell /usr/sbin/nologin \
