@@ -1,6 +1,6 @@
 #!/bin/sh
 # Kodi com AMLCodec (libamcodec -> amstream -> amlvideo -> VD1): toca URL e mede
-U=${1:-URL_DO_VIDEO}
+U=${1:?uso: kodi_aml.sh URL_DO_VIDEO [segundos]}
 T=${2:-25}
 echo N > /sys/module/amvdecw/parameters/player   # OSD continua na composicao (GUI por cima)
 rm -f /home/tv/.kodi/temp/kodi.log
